@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+._*
+
+# Build output, emulator data
+build/
+
+# Toolchain (rebuilt by tools/setup-linux.sh)
+src/
+opt/
+
+# Editor
+.vscode/
+.idea/
+*.swp

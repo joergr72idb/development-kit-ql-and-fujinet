@@ -1,0 +1,37 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9397edd..46a1bbb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -177,6 +177,7 @@ add_executable(
+   QLtraps.c
+   QVFS.c
+   src/SDL2screen.c
++  src/qlshot.c
+   src/GPUshaders.c
+   Xscreen.c
+   dummies.c
+diff --git a/src/SDL2screen.c b/src/SDL2screen.c
+index 3dca2c2..e8de739 100644
+--- a/src/SDL2screen.c
++++ b/src/SDL2screen.c
+@@ -207,8 +207,12 @@ static void snap_present(void)
+ }
+ 
+ // Called from FrameInt (emulation thread): a new frame starts.
++void qlshot_frame_start(void);
++void qlshot_tick(void);
++
+ void QLSDLFrameStart(uint64_t now, uint64_t frame_len)
+ {
++	qlshot_frame_start();
+ 	if (!snap_ensure_buffers()) {
+ 		ql_snapshot_at = UINT64_MAX;
+ 		return;
+@@ -2048,6 +2052,7 @@ void QLSDLProcessEvents(void)
+ 	}
+ #else
+ 	while (1) {
++		qlshot_tick();
+ 		// Blocking wait: without events the thread sleeps instead of
+ 		// spinning (polling SDL_PollEvent kept a whole core busy). Key
+ 		// events and the refresh request (SDL_USEREVENT) wake it up at

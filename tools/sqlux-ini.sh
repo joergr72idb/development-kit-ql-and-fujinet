@@ -1,0 +1,17 @@
+#!/bin/sh
+# Writes an sqlux.ini for make run / make shot:  tools/sqlux-ini.sh <ini> <win1 dir> <ram1 dir> [ser2 device]
+# Minerva 1.98 (GPL, comes with sQLux), 896K, US keyboard, real QL speed (SPEED = 1: 7.5 MHz 68008).
+K="$(cd "$(dirname "$0")/.." && pwd)"
+cat > "$1" <<INI
+SYSROM = Minerva_1.98a1.bin
+ROMDIR = $K/opt/sqlux/roms/
+RAMTOP = 896
+FAST_STARTUP = 1
+SKIP_BOOT = 1
+KBD = US
+SPEED = ${SPEED:-1}
+SOUND = ${SOUND:-0}
+DEVICE = WIN1,$2/
+DEVICE = RAM1,$3/,clean
+INI
+[ -z "$4" ] || echo "SER2 = $4" >> "$1"

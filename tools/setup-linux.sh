@@ -1,0 +1,104 @@
+#!/bin/sh
+# Builds the toolchain into opt/ (sources in src/). Linux (Debian/Ubuntu with apt, Ubuntu 26.04 x86_64 tested).
+#   tools/setup-linux.sh               build everything that is missing
+#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 sqlux
+set -e
+
+K="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$K/src"; OPT="$K/opt"; LOG="$K/build/logs"
+JOBS="$(nproc)"
+
+# pinned versions (as tested 2026-12-05)
+XTC68_REV=2066992                 # codeberg.org/stronnag/xtc68 (C68 cross compiler: qcc, c68, as68, qld)
+C68_URL=https://sinclairql.net/djw/c/424frun1.zip   # C68 4.24f runtime disk 1: headers + libraries
+SQLUX_REV=be8ec9a                 # github.com/SinclairQL/sQLux master (2.0.0-rc4) - tools/patches must apply
+
+mkdir -p "$SRC" "$OPT" "$LOG"
+
+# Windows: WSL2 (not tested yet) - only hints, nothing is changed
+if grep -qi microsoft /proc/version 2>/dev/null; then
+    echo "==> WSL detected (Windows) - not tested yet, please report problems (see README, Windows)"
+    case "$K" in /mnt/*)
+        echo "    The kit is on a Windows drive ($K): that is slow and breaks file permissions."
+        echo "    Clone it into the Linux home (~/) instead. (WSL_MNT_OK=1 to try anyway)"
+        [ -n "${WSL_MNT_OK:-}" ] || exit 1 ;;
+    esac
+    [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || \
+        echo "    No WSLg display: emulator windows will not open (wsl --update; make shot works without)."
+fi
+# check the Debian/Ubuntu packages (no sudo from here - print the apt line and stop)
+apt_need() {
+    missing=""
+    for p in "$@"; do
+        dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'ok installed' || missing="$missing $p"
+    done
+    [ -z "$missing" ] || { echo "missing packages:$missing"; echo "  sudo apt install$missing"; exit 1; }
+}
+step() { echo "==> $1 (log: build/logs/$2.log)"; }
+
+clone() {  # clone <url> <dir> <ref>
+    [ -d "$SRC/$2" ] || git clone -q "$1" "$SRC/$2"
+    git -C "$SRC/$2" fetch -q --tags
+    git -C "$SRC/$2" checkout -q -f "$3"
+}
+
+prereqs() {
+    apt_need build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip
+}
+
+# xtc68 builds with meson: a private one in src/meson-venv (no system package needed)
+meson_bin() {
+    [ -x "$SRC/meson-venv/bin/meson" ] || {
+        python3 -m venv "$SRC/meson-venv" && "$SRC/meson-venv/bin/pip" -q install meson; }
+    echo "$SRC/meson-venv/bin"
+}
+
+build_xtc68() {
+    step xtc68 xtc68
+    clone https://codeberg.org/stronnag/xtc68.git xtc68 "$XTC68_REV"
+    MB="$(meson_bin)"
+    # Debian/Ubuntu's _FORTIFY_SOURCE turns unchecked read/write results into errors (xtc68 README)
+    ( cd "$SRC/xtc68" && rm -rf build && PATH="$MB:$PATH" CFLAGS="-U_FORTIFY_SOURCE" \
+        meson setup build --prefix="$OPT/xtc68" --strip && PATH="$MB:$PATH" ninja -C build install ) \
+        >"$LOG/xtc68.log" 2>&1
+    ls "$OPT/xtc68/bin/qcc"
+}
+
+# C68 runtime (freeware, Dilwyn Jones' C68 page): INCLUDE_* / LIB_* files -> opt/xtc68/share/qdos
+get_c68() {
+    step "C68 runtime" c68
+    rm -rf "$SRC/c68-runtime" && mkdir -p "$SRC/c68-runtime"
+    ( cd "$SRC/c68-runtime" && curl -fsSLO "$C68_URL" && unzip -oq "$(basename "$C68_URL")" \
+        && bash "$SRC/xtc68/sdk-install.sh" "$OPT/xtc68" ) >"$LOG/c68.log" 2>&1
+    ls "$OPT/xtc68/share/qdos/lib/libc.a"
+}
+
+# sQLux + tools/qlshot.c (headless make shot). SDL2 via tools/cmake/SDL2Config.cmake (pkg-config):
+# Ubuntu's sdl2-config.cmake checks that /usr EXISTS, which fails on a hardened /usr.
+build_sqlux() {
+    step sQLux sqlux
+    clone https://github.com/SinclairQL/sQLux.git sQLux "$SQLUX_REV"
+    ( cd "$SRC/sQLux" && git submodule -q update --init --recursive \
+        && git apply "$K/tools/patches/sqlux-qlshot.patch" && cp "$K/tools/qlshot.c" src/ \
+        && cmake -S . -B "$K/build/sqlux" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL2_DIR="$K/tools/cmake" \
+        && cmake --build "$K/build/sqlux" ) >"$LOG/sqlux.log" 2>&1
+    rm -rf "$OPT/sqlux" && mkdir -p "$OPT/sqlux"
+    cp "$K/build/sqlux/sqlux" "$OPT/sqlux/"
+    cp -R "$SRC/sQLux/roms" "$OPT/sqlux/"           # Minerva 1.98 (GPL), Toolkit II
+    ls "$OPT/sqlux/sqlux"
+}
+
+if [ $# -eq 0 ]; then
+    prereqs
+    [ -x "$OPT/xtc68/bin/qcc" ]                 || build_xtc68
+    [ -f "$OPT/xtc68/share/qdos/lib/libc.a" ]   || get_c68
+    [ -x "$OPT/sqlux/sqlux" ]                   || build_sqlux
+else
+    for part in "$@"; do
+        case "$part" in
+            xtc68) build_xtc68 ;; c68) get_c68 ;; sqlux) build_sqlux ;;
+            *) echo "unknown part: $part"; exit 1 ;;
+        esac
+    done
+fi
+echo "Toolchain ready in opt/"
