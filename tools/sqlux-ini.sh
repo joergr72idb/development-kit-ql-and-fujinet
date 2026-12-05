@@ -1,12 +1,12 @@
 #!/bin/sh
 # Writes an sqlux.ini for make run / make shot:  tools/sqlux-ini.sh <ini> <win1 dir> <ram1 dir> [ser2 device]
-# Minerva 1.98 (GPL, comes with sQLux), 896K, US keyboard, real QL speed (SPEED = 1: 7.5 MHz 68008).
+# Minerva 1.98 (GPL, comes with sQLux), 896K (RAMTOP=256: an unexpanded 128K QL), US keyboard, real QL speed (SPEED = 1: 7.5 MHz 68008).
 # ROM=file puts an image (max 16K) into the ROM port at $C000.
 K="$(cd "$(dirname "$0")/.." && pwd)"
 cat > "$1" <<INI
 SYSROM = Minerva_1.98a1.bin
 ROMDIR = $K/opt/sqlux/roms/
-RAMTOP = 896
+RAMTOP = ${RAMTOP:-896}
 FAST_STARTUP = 1
 SKIP_BOOT = 1
 KBD = US
