@@ -18,5 +18,7 @@ INI
 [ -z "$4" ] || echo "SER2 = $4" >> "$1"
 # WIN_SIZE=2x (1x 2x 3x max full): the window zoom for make run
 [ -z "$WIN_SIZE" ] || echo "WIN_SIZE = $WIN_SIZE" >> "$1"
+# INI_EXTRA: more lines for sqlux.ini (a patched sQLux's own options, e.g. fujinet-ql's FUJINET = <device>)
+[ -z "$INI_EXTRA" ] || printf '%s\n' "$INI_EXTRA" >> "$1"
 # sQLux loads ROMPORT as ROMDIR/name, so the image needs a path relative to ROMDIR
 [ -z "$ROM" ] || echo "ROMPORT = $(realpath --relative-to="$K/opt/sqlux/roms" "$ROM")" >> "$1"

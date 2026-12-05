@@ -15,7 +15,7 @@
 
 DEV    := $(CURDIR)
 QCC    := $(DEV)/opt/xtc68/bin/qcc
-SQLUX  := $(DEV)/opt/sqlux/sqlux
+SQLUX  ?= $(DEV)/opt/sqlux/sqlux
 VASM   := $(DEV)/opt/vasm/vasmm68k_mot
 export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 
