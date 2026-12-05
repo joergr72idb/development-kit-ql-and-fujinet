@@ -19,13 +19,14 @@ carries a `Co-Authored-By: Claude` line. The tools it builds are other people's 
 |---|---|---|
 | [xtc68](https://codeberg.org/stronnag/xtc68) | git 2066992 | C68 cross compiler for POSIX: `qcc` (driver), `c68`, `as68` (68000 assembler), `qld` (linker) |
 | [C68 runtime](https://sinclairql.net/djw/c/index.html) | 4.24f | headers and libraries (`424frun1.zip`, freeware, from Dilwyn Jones' C68 page) |
+| [vasm](https://github.com/StarWolf3000/vasm-mirror) | 2.0f (mirror a13e7e7) | 68000 assembler, Motorola syntax (`vasmm68k_mot`): ROM images with `-Fbin` |
 | [sQLux](https://github.com/SinclairQL/sQLux) | git be8ec9a (2.0.0-rc4) | QL emulator (SDL2) with Minerva 1.98 ROM (GPL), Toolkit II, host folders as QDOS drives |
 
 ## Setup and use
 
 ```sh
 tools/setup-linux.sh       # checks the apt packages, then builds everything missing into opt/ (~1 min)
-make                       # the hello sample: build/ql/hello (C + a QDOS call in assembler)
+make                       # the samples: build/ql/hello (C + a QDOS call in assembler), build/romhello.rom
 make run                   # sQLux in a window; WIN1_ is build/ql
 make shot KEYS='wait 100; type exec_w win1_hello; key RETURN' FRAMES=300   # headless, see below
 ```
@@ -36,7 +37,7 @@ Linux needs these packages first (`setup-linux.sh` lists the missing ones and st
 xtc68 builds with meson; the setup script installs its own copy into `src/meson-venv` (pip), so no
 system package is needed for it. macOS is not done yet (sQLux and xtc68 both support it).
 
-`make run` options: `DIR=path` maps another folder as `WIN1_`, `BOOT='basic line'` runs a SuperBASIC
+`make run` options: `ROM=build/romhello.rom` puts a 16K image into the ROM port at $C000, `DIR=path` maps another folder as `WIN1_`, `BOOT='basic line'` runs a SuperBASIC
 line at start, `SPEED=0` runs unlimited instead of a 7.5 MHz QL, `SER2=/dev/pts/N` connects QL `ser2`
 to a host serial device or pty, `SOUND=1` turns sound on.
 
@@ -45,6 +46,14 @@ Makefile sets it). The executable keeps its job header in an `XTcc` trailer, whi
 it starts directly from the host folder: `EXEC_W win1_prog`. Assembler for `as68`: `.text`,
 `.globl _name`, Motorola syntax; C68 returns results in D0 and expects D2-D7/A2-A5 preserved
 (see `samples/qdosver.s`).
+
+A ROM for the ROM port: `samples/romhello.asm` (vasm, `-Fbin`, `org $c000`, filled to 16K). It has the
+QDOS ROM header (`$4AFB0001`, offset of the SuperBASIC procedure list, offset of an init routine, name
+line), so at boot QDOS links its procedure `HELLO`, which prints a line in `#1` through `UT_MTEXT`.
+This is the frame a FujiNet driver ROM would start from. Try it:
+`make shot ROM=build/romhello.rom KEYS='wait 100; type hello; key RETURN' FRAMES=250`.
+vasm is free for non-commercial use (its `LICENSE`): the setup builds it from the GitHub mirror of
+sun.hasenbraten.de, nothing of it is in this repository.
 
 ## Headless runs: `make shot`
 
@@ -88,6 +97,7 @@ versions, plus a Makefile and settings that wire it together; the one addition i
 - [xtc68](https://codeberg.org/stronnag/xtc68) - the C68 cross compiler (Jonathan Hudson and contributors)
 - [C68 for QDOS](https://sinclairql.net/djw/c/index.html) - the compiler and its runtime (Dave Walker and the C68 team), hosted by Dilwyn Jones
 - [sQLux](https://github.com/SinclairQL/sQLux) - the emulator (Graeme Gregory and contributors), based on uQLX by Richard Zidlicky; its own licence (`COPYRIGHT` in its sources)
+- [vasm](http://sun.hasenbraten.de/vasm/) - the assembler (Volker Barthelmann, Frank Wille), via the [GitHub mirror](https://github.com/StarWolf3000/vasm-mirror) by StarWolf3000
 - [Minerva](https://github.com/SinclairQL/sQLux/tree/master/roms) - the QL ROM (GPL, thanks to Tony Firshman)
 
 **Underneath:** Debian/Ubuntu packages, [SDL](https://github.com/libsdl-org/SDL),

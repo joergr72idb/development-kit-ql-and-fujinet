@@ -21,7 +21,13 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - sQLux reads `sqlux.ini` from the current folder: each mode has its own folder (build/run, build/shot-run),
   written by tools/sqlux-ini.sh. WIN1_ = a host folder (build/ql by default); XTcc trailers are read, so
   C68 executables run with `EXEC_W win1_name` straight from the host folder.
-- vasm/vlink: sun.hasenbraten.de answers 403 to curl - not in the kit; as68 (in xtc68) is the assembler.
+- vasm: sun.hasenbraten.de answers 403 to curl (don't spoof the user agent) - built from the GitHub mirror
+  StarWolf3000/vasm-mirror at `VASM_REV` (`make CPU=m68k SYNTAX=mot`). No vlink (none on GitHub); `-Fbin` is
+  enough for ROM images. Licence: non-commercial, unmodified redistribution only - never commit it.
+- ROM port: `ROM=file` -> `ROMPORT` in sqlux.ini. sQLux loads it as ROMDIR/name, so sqlux-ini.sh writes a
+  path relative to opt/sqlux/roms (realpath --relative-to, GNU). Images < 16K load with a warning.
+  samples/romhello.asm (2026-12-05): header $4AFB0001 + procedure list, HELLO prints in #1 via UT_MTEXT
+  with the channel ID from the SuperBASIC channel table (BV_CHBAS $30(a6), entry $28 long) - tested.
 - Serial: sQLux does NOT emulate serial reception through the 8049 IPC (docs, `IPC_ROM`): SER2 is a clean
   host pipe. A real QL loses characters at higher baud rates - emulator serial tests prove logic only.
 - sQLux's BDI (`sqlux_bdi.c`, $18100 registers) is an emulator-only block device, not a ROM-port model.
