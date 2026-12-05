@@ -16,5 +16,7 @@ DEVICE = WIN1,$2/
 DEVICE = RAM1,$3/,clean
 INI
 [ -z "$4" ] || echo "SER2 = $4" >> "$1"
+# WIN_SIZE=2x (1x 2x 3x max full): the window zoom for make run
+[ -z "$WIN_SIZE" ] || echo "WIN_SIZE = $WIN_SIZE" >> "$1"
 # sQLux loads ROMPORT as ROMDIR/name, so the image needs a path relative to ROMDIR
 [ -z "$ROM" ] || echo "ROMPORT = $(realpath --relative-to="$K/opt/sqlux/roms" "$ROM")" >> "$1"
