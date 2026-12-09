@@ -39,7 +39,7 @@ step() { echo "==> $1 (log: build/logs/$2.log)"; }
 
 clone() {  # clone <url> <dir> <ref>
     [ -d "$SRC/$2" ] || git clone -q "$1" "$SRC/$2"
-    git -C "$SRC/$2" fetch -q --tags
+    git -C "$SRC/$2" fetch -q --tags --force   # upstream moves tags (sQLux: latest)
     git -C "$SRC/$2" checkout -q -f "$3"
 }
 
