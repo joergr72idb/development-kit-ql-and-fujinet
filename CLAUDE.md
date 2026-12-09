@@ -31,4 +31,18 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - Serial: sQLux does NOT emulate serial reception through the 8049 IPC (docs, `IPC_ROM`): SER2 is a clean
   host pipe. A real QL loses characters at higher baud rates - emulator serial tests prove logic only.
 - sQLux's BDI (`sqlux_bdi.c`, $18100 registers) is an emulator-only block device, not a ROM-port model.
+- **MCP (2026-12-09):** tools/ql_mcp.py (stdio, stdlib only, `.mcp.json` name `ql`) talks to tools/qlmcp.c inside
+  sQLux (socket build/mcp/ql.sock from `QLMCP_SOCK`; `make mcp`). Commands run on the emulation thread: the
+  socket thread hands them over (cmd_pending) and waits; ExecuteLoop calls qlmcp_check() before each
+  instruction only while `qlmcp_armed` (breakpoints, watches, step, pause, a command), QLRun calls qlmcp_poll()
+  each pass (also while the 68008 is in STOP: a pause is served there) and waits in it while stopped.
+  Keys go through qlshot's player (qlshot_keys), screenshots through its PNG writer. A disconnect clears
+  breakpoints/watches and resumes. The breakpoint at the current pc is passed once after cont/step.
+- Musashi's disassembler (downloaded and compiled) was refused by Claude Code's auto mode as running fresh
+  third-party code: tools/m68kdis.py is the kit's own (checked: vasm -> m68kdis -> vasm, identical bytes).
+- qld map: `qcc -ms` -> qld `-MS` (qcc's `-m` options go to qld) writes NAME.MAP next to the program, symbols
+  as program offsets (upper case). Job code = job header + $68 (SV_JBBAS $68/SV_JBTOP $6C in the sysvars at
+  $28000). C68's startup renames the job to `C_Program` and relocates: find_job compares bytes 0-5 and $28-$3F.
+  start_program watches the job table slot QDOS will use (first free, else SV_JBTOP) - stops when the job
+  exists, before it is loaded; then a breakpoint at _MAIN.
 - FujiNet plan: docs/fujinet-plan.md (ROM port is the main candidate, SER2 for driver logic first).

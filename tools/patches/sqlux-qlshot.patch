@@ -1,15 +1,40 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 9397edd..46a1bbb 100644
+index 9397edd..ea3e584 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -177,6 +177,7 @@ add_executable(
+@@ -177,6 +177,8 @@ add_executable(
    QLtraps.c
    QVFS.c
    src/SDL2screen.c
 +  src/qlshot.c
++  src/qlmcp.c
    src/GPUshaders.c
    Xscreen.c
    dummies.c
+diff --git a/iexl_general.c b/iexl_general.c
+index a26b349..d930696 100644
+--- a/iexl_general.c
++++ b/iexl_general.c
+@@ -484,10 +484,19 @@ rw32 AREGP GetEA_mBad(ashort r)
+  * is raised on time, as on a QL; UINT64_MAX at unlimited speed. */
+ uint64_t ql_frame_end = UINT64_MAX;
+ 
++/* make mcp's debugger (src/qlmcp.c): breakpoints, steps, pause */
++extern volatile int qlmcp_armed;
++int qlmcp_check(void);
++
+ void ExecuteLoop(void)  /* fetch and dispatch loop */
+ {
+   while(--nInst>=0)
+     {
++      if (qlmcp_armed && qlmcp_check()) {
++          nInst = 0;
++          nInst2 = 0;
++          return;
++      }
+       ql_total_instructions++; // Continuous monotonic instruction counter
+ 
+ #ifdef TRACE
 diff --git a/src/SDL2screen.c b/src/SDL2screen.c
 index 3dca2c2..e8de739 100644
 --- a/src/SDL2screen.c
@@ -35,3 +60,22 @@ index 3dca2c2..e8de739 100644
  		// Blocking wait: without events the thread sleeps instead of
  		// spinning (polling SDL_PollEvent kept a whole core busy). Key
  		// events and the refresh request (SDL_USEREVENT) wake it up at
+diff --git a/unixstuff.c b/unixstuff.c
+index 0f5ae77..a2de4ba 100644
+--- a/unixstuff.c
++++ b/unixstuff.c
+@@ -607,11 +607,14 @@ void QLRunTick(void)
+     tick_wanted = TICK_NONE;
+ }
+ 
++void qlmcp_poll(void);   /* make mcp's debugger (src/qlmcp.c): commands, waits while stopped */
++
+ int QLRun(void *data)
+ {
+     QLRunInit();
+ 
+     while (!QLdone) {
++        qlmcp_poll();
+         if (QLRunStep()) {
+             // Exactly when the SDL Timer triggers (50Hz stable).
+             if (sem50Hz) {

@@ -76,10 +76,58 @@ It is `tools/qlshot.c`, compiled into sQLux by the setup script together with
 pass). Without `QLSHOT_OUT` in the environment it does nothing, so the same binary is `make run`'s
 emulator.
 
+## Debugging with an AI agent (MCP)
+
+`tools/ql_mcp.py` is an [MCP](https://modelcontextprotocol.io) server (stdio, Python standard
+library only) that lets an AI agent such as Claude Code drive the emulated QL and debug a program in
+it. sQLux has no debugger of its own, so the kit adds one: `tools/qlmcp.c`, compiled into sQLux
+like `qlshot` (two more hooks: before each instruction while a breakpoint, watch or step is set, and
+in the emulation thread's loop). It answers on a Unix socket, `build/mcp/ql.sock` (owner only), and
+does nothing without `QLMCP_SOCK` in the environment. The disassembler is `tools/m68kdis.py`
+(68000, Motorola syntax as vasm reads it).
+
+```sh
+make mcp                         # sQLux in a window, WIN1_ = build/ql
+make mcp PROG=hello              # start_program's default: EXEC_W win1_hello
+make mcp MCP_HIDDEN=1            # no window
+make mcp DIR=../myprog PROG=x    # another program folder as WIN1_
+```
+
+The kit's `.mcp.json` registers the server as `ql` for Claude Code started in this folder (it asks
+once whether to use it). `make mcp` has to be running before the agent uses the tools.
+
+| Tools | |
+|---|---|
+| `screenshot`, `type_text`, `press_key`, `run_frames`, `reset`, `quit` | the QL as a user sees it; keys as in `make shot` (US layout, `CTRL+SPACE`, `ALT+RETURN`, F1-F5), 4 frames a key; `run_frames` 50 = 1 s of QL time |
+| `registers`, `set_register`, `read_memory`, `write_memory`, `disassemble` | addresses as `$28000`, `0x28000`, a register (`a6`) or a symbol, with offsets (`a6+$68`, `_MAIN+4`); the I/O area $18000-$1BFFF is not read (side effects) |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | breakpoints (stop before the instruction) and watches (stop after an instruction changed a byte/word/long, with its address); `step` into or over (`bsr`/`jsr`/`trap`/`dbcc` as one) |
+| `jobs`, `start_program`, `load_symbols` | the QDOS job table (name, code, saved PC); `start_program` types `EXEC_W win1_NAME`, stops as soon as QDOS has created the job, loads `NAME.MAP` for the job's address and stops at `_MAIN` |
+
+Symbols: link with `qcc -ms` (the kit's samples do): qld writes `NAME.MAP` next to the program with
+its symbols as offsets in the program (C names upper case: `_MAIN`, `_PRINTF`). QDOS loads a program
+wherever there is room; the symbols are moved to the job's code (its header + $68). C68 renames
+every job to `C_Program`, so the job is found by comparing its code with the program file.
+
+A session (tested 2026-12-09 on Debian 13, with and without a window):
+
+| Tool call | Answer |
+|---|---|
+| `start_program` with `hello` | `EXEC_W win1_hello`, job code at $0DBC78, 315 symbols, stopped at `_MAIN` ($0DBEF0, `link a6,#-$4`) |
+| `step` ×3, `step` over | `jsr _qdos_version` as one step, back in `_MAIN+$14` |
+| `disassemble` `_QDOS_VERSION` | the same instructions as `samples/qdosver.s` (`moveq #0,d0`, `trap #1`, ...) |
+| `breakpoint` watch `$28030` size 2 | stopped by the frame interrupt's counter (`addq.w #1,-(a0)` in Minerva's ROM) |
+| `type_text` `CLS: FOR i=1 TO 3: PRINT i*i: END FOR i` | 1, 4, 9 in the screenshot |
+| `jobs` | SuperBASIC and `C_Program` (hello) with their code addresses |
+
+The disassembler was checked against vasm: 111 instructions of every group, re-assembled from its
+output, gave the same 320 bytes.
+
+When the agent's connection ends, its breakpoints and watches are deleted and a stopped QL runs on.
+
 ## Notes
 
 - Each mode has its own folder with its `sqlux.ini` (sQLux reads it from the current folder):
-  `build/run`, `build/shot-run`. Written by `tools/sqlux-ini.sh`. Nothing goes into the home folder.
+  `build/run`, `build/shot-run`, `build/mcp`. Written by `tools/sqlux-ini.sh`. Nothing goes into the home folder.
 - `RAM1_` is a temporary folder (`build/*/ram1`), cleaned when sQLux exits.
 - SDL2 is found through `tools/cmake/SDL2Config.cmake` (pkg-config) instead of the system's
   `sdl2-config.cmake`, which fails when `/usr` is not readable (hardened systems).
@@ -91,8 +139,8 @@ emulator.
 ## Built on the work of others
 
 This kit is only glue: a setup script that downloads and builds other people's software at fixed
-versions, plus a Makefile and settings that wire it together; the one addition is the headless
-`qlshot` hook in sQLux. **A warm thank you to all their maintainers and contributors!**
+versions, plus a Makefile and settings that wire it together; the additions are the headless
+`qlshot` hook and the `qlmcp` debugger in sQLux. **A warm thank you to all their maintainers and contributors!**
 
 - [xtc68](https://codeberg.org/stronnag/xtc68) - the C68 cross compiler (Jonathan Hudson and contributors)
 - [C68 for QDOS](https://sinclairql.net/djw/c/index.html) - the compiler and its runtime (Dave Walker and the C68 team), hosted by Dilwyn Jones

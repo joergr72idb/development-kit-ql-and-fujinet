@@ -17,6 +17,9 @@
  *   QLSHOT_PEEK    addr:len (C syntax, e.g. 0x28000:64) - hex dump of QL memory at the end
  *
  * Every key is held 2 frames and released for 2 frames (the 8049 IPC scans the keyboard each frame).
+ *
+ * For make mcp (tools/qlmcp.c, QLMCP_SOCK) the same key player types the keys the debugger gets
+ * (qlshot_keys), qlshot_png writes its screenshots, and qlmcp_init/qlmcp_frame are called from here.
  */
 #include <SDL.h>
 #include <stdint.h>
@@ -44,7 +47,15 @@ static int busy_until;                /* frame at which the current step is done
 static struct { SDL_Keycode sym; int mods; } seq[256];
 static int seq_n, seq_i, seq_phase;   /* phase 0 = press next, 1 = release */
 
-void qlshot_frame_start(void) { frame++; }
+static const char *mcp_script;        /* keys from qlmcp (copy), NULL = none */
+static char *mcp_next;                /* the next script, handed over by qlmcp's thread */
+static SDL_SpinLock mcp_lock;
+
+void qlmcp_init(void);
+void qlmcp_frame(void);
+
+void qlshot_frame_start(void) { frame++; qlmcp_frame(); }
+int qlshot_frames(void) { return frame; }
 
 /* ---- PNG writer (stored deflate blocks, no zlib needed) */
 static uint32_t crc_table[256];
@@ -262,6 +273,20 @@ static int next_command(void)
 	return 0;
 }
 
+int qlshot_png(const char *name) { return write_png(name); }
+
+/* qlmcp's thread: play these keys (replaces what is still being typed) */
+void qlshot_keys(const char *s)
+{
+	char *c = strdup(s);
+	SDL_AtomicLock(&mcp_lock);
+	free(mcp_next);
+	mcp_next = c;
+	SDL_AtomicUnlock(&mcp_lock);
+}
+
+int qlshot_keys_busy(void) { return mcp_next || mcp_script; }
+
 static void finish(void)
 {
 	char name[1024];
@@ -293,6 +318,7 @@ static void finish(void)
 void qlshot_tick(void)
 {
 	if (active < 0) {
+		qlmcp_init();
 		out = getenv("QLSHOT_OUT");
 		active = out && *out;
 		if (!active)
@@ -306,11 +332,22 @@ void qlshot_tick(void)
 		seq_n = seq_i = 0;
 		printf("qlshot: %d frames, keys '%s'\n", frames_end, script ? script : "");
 	}
-	if (!active)
-		return;
-
-	if (frame >= frames_end)
+	if (!active) {
+		/* make mcp: keys from qlmcp */
+		if (mcp_next) {
+			SDL_AtomicLock(&mcp_lock);
+			free((char *)mcp_script);
+			mcp_script = pos = mcp_next;
+			mcp_next = NULL;
+			SDL_AtomicUnlock(&mcp_lock);
+			busy_until = frame;
+			seq_n = seq_i = seq_phase = 0;
+		}
+		if (!mcp_script)
+			return;
+	} else if (frame >= frames_end) {
 		finish();
+	}
 	if (frame < busy_until)
 		return;
 	if (seq_i < seq_n) {
@@ -324,5 +361,8 @@ void qlshot_tick(void)
 		busy_until = frame + HOLD;
 		return;
 	}
-	next_command();
+	if (!next_command() && !active && mcp_script) {
+		free((char *)mcp_script);
+		mcp_script = NULL;
+	}
 }

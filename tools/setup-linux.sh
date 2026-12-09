@@ -91,7 +91,7 @@ build_sqlux() {
     step sQLux sqlux
     clone https://github.com/SinclairQL/sQLux.git sQLux "$SQLUX_REV"
     ( cd "$SRC/sQLux" && git submodule -q update --init --recursive \
-        && git apply "$K/tools/patches/sqlux-qlshot.patch" && cp "$K/tools/qlshot.c" src/ \
+        && git apply "$K/tools/patches/sqlux-qlshot.patch" && cp "$K/tools/qlshot.c" "$K/tools/qlmcp.c" src/ \
         && cmake -S . -B "$K/build/sqlux" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL2_DIR="$K/tools/cmake" \
         && cmake --build "$K/build/sqlux" ) >"$LOG/sqlux.log" 2>&1
     rm -rf "$OPT/sqlux" && mkdir -p "$OPT/sqlux"

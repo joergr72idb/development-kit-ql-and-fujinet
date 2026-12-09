@@ -12,6 +12,9 @@
 #                     CTRL+x ALT+x SHIFT+x) | shot NAME (extra screenshot build/shot-NAME.png)
 #   SER2=/dev/pts/N   connect QL ser2 to a host serial device / pty (run and shot)
 #   SPEED=0           unlimited speed instead of a real 7.5 MHz QL
+#   make mcp          sQLux for an AI agent: tools/ql_mcp.py (.mcp.json) drives and debugs it through the
+#                     socket build/mcp/ql.sock (tools/qlmcp.c inside sQLux); MCP_HIDDEN=1 without a window,
+#                     PROG=name: the program in DIR that the agent's start_program runs (EXEC_W win1_name)
 
 DEV    := $(CURDIR)
 QCC    := $(DEV)/opt/xtc68/bin/qcc
@@ -23,19 +26,21 @@ DIR    ?= $(DEV)/build/ql
 FRAMES ?= 500
 KEYS   ?=
 PEEK   ?=
+PROG   ?=
+MCP_HIDDEN ?=
 BOOT   ?=
 SER2   ?=
 ROM    ?=
 export ROM
 SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
 
-.PHONY: all run shot clean
+.PHONY: all run shot mcp clean
 
 all: build/ql/hello build/romhello.rom
 
 build/ql/hello: samples/hello.c samples/qdosver.s
 	mkdir -p build/ql
-	$(QCC) -O -o $@ samples/hello.c samples/qdosver.s
+	$(QCC) -O -ms -o $@ samples/hello.c samples/qdosver.s
 
 build/romhello.rom: samples/romhello.asm
 	mkdir -p build
@@ -57,5 +62,13 @@ shot:
 	@grep 'qlshot' build/logs/shot.log
 	@echo "screenshot: build/shot.png"
 
+# the socket and what the MCP server needs to know (WIN1_, PROG) in build/mcp; sQLux ends with quit
+mcp:
+	mkdir -p build/mcp build/mcp/ram1 build/logs "$(DIR)"
+	tools/sqlux-ini.sh build/mcp/sqlux.ini "$(abspath $(DIR))" $(DEV)/build/mcp/ram1 "$(SER2)"
+	printf '{"win1": "%s", "prog": "%s"}\n' "$(abspath $(DIR))" "$(PROG)" > build/mcp/session.json
+	cd build/mcp && $(if $(MCP_HIDDEN),$(SDL_HEADLESS)) QLMCP_SOCK=$(DEV)/build/mcp/ql.sock \
+	  $(SQLUX) -f sqlux.ini $(if $(BOOT),-b '$(BOOT)') 2>&1 | tee $(DEV)/build/logs/mcp.log
+
 clean:
-	rm -rf build/ql build/romhello.rom build/shot* build/run
+	rm -rf build/ql build/romhello.rom build/shot* build/run build/mcp
