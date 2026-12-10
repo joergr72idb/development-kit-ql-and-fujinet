@@ -1,11 +1,8 @@
 # Development Kit for the Sinclair QL and FujiNet
 
 A self-contained toolchain for Linux for Sinclair QL programs, tested in an emulator. Everything is
-built into `opt/` inside this folder. It is the fifth kit beside the
-[Atari XL](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet),
-[C64](https://github.com/joergr72idb/development-kit-c64-and-fujinet),
-[CPC](https://github.com/joergr72idb/development-kit-cpc-and-m4) and
-[Apple II](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) kits.
+built into `opt/` inside this folder. It is one of eight kits for classic
+computers (see [The other kits](#the-other-kits)).
 
 **Status:** there is no FujiNet for the QL yet. This kit is the base for planning and prototyping one
 (see [docs/fujinet-plan.md](docs/fujinet-plan.md)); the FujiNet part of the name is the goal, not a
@@ -135,6 +132,20 @@ When the agent's connection ends, its breakpoints and watches are deleted and a 
   IPC and is known to lose characters at higher baud rates; sQLux connects `SER1`/`SER2` straight to
   the host device ("Serial reception through the IPC is not emulated yet", sQLux docs, `IPC_ROM`).
   A serial driver that works here proves the logic, not the speed.
+
+## The other kits
+
+The same kind of kit - toolchain, emulator, headless `make shot` and an MCP server for AI agents - for other machines:
+
+| Kit | Built on |
+|---|---|
+| [Atari 8-bit (XL/XE) and FujiNet](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet) | cc65, fujinet-lib, FastBasic, atari800 |
+| [Commodore 64 and FujiNet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) | cc65, fujinet-lib, VICE with FujiNet |
+| [Amstrad CPC and the M4 board](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC, RASM, CPCSyntaxError with M4 |
+| [Apple II and FujiNet](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) | cc65, fujinet-lib, FujiNet Go Apple II |
+| [Atari ST and STinG](https://github.com/joergr72idb/development-kit-atari-st-and-sting) | GCC (m68k-atari-mintelf), Hatari, EmuTOS |
+| [IBM PC/AT and FujiNet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom, fujinet-lib, 86Box |
+| [ZX Spectrum and the Spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) | z88dk, Fuse |
 
 ## Built on the work of others
 
