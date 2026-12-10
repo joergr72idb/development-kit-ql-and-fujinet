@@ -146,8 +146,18 @@ versions, plus a Makefile and settings that wire it together; the additions are 
 - [C68 for QDOS](https://sinclairql.net/djw/c/index.html) - the compiler and its runtime (Dave Walker and the C68 team), hosted by Dilwyn Jones
 - [sQLux](https://github.com/SinclairQL/sQLux) - the emulator (Graeme Gregory and contributors), based on uQLX by Richard Zidlicky; its own licence (`COPYRIGHT` in its sources)
 - [vasm](http://sun.hasenbraten.de/vasm/) - the assembler (Volker Barthelmann, Frank Wille), via the [GitHub mirror](https://github.com/StarWolf3000/vasm-mirror) by StarWolf3000
-- [Minerva](https://github.com/SinclairQL/sQLux/tree/master/roms) - the QL ROM (GPL, thanks to Tony Firshman)
+- [Minerva](https://github.com/SinclairQL/sQLux/tree/master/roms) - the QL ROM by Laurence Reeves, released
+  under the GPL by TF Services (Tony Firshman); comes with sQLux
+- Toolkit II - the SuperBASIC extensions by Tony Tebby, freely available; comes with sQLux
 
 **Underneath:** Debian/Ubuntu packages, [SDL](https://github.com/libsdl-org/SDL),
 [CMake](https://github.com/Kitware/CMake), [Ninja](https://github.com/ninja-build/ninja) and
 [Meson](https://github.com/mesonbuild/meson).
+
+## Licence
+
+The kit's own files (scripts, samples, Makefile, MCP server, disassembler): MIT, see
+[LICENSE](LICENSE). Each part it builds keeps its own licence. `tools/patches/sqlux-qlshot.patch`,
+`tools/qlshot.c` and `tools/qlmcp.c` are built into sQLux and are offered under sQLux's licence as
+well (its `COPYRIGHT`, which covers enhancements to the emulator and allows no further
+restrictions). vasm may only be used non-commercially and is never part of this repository.
