@@ -46,3 +46,11 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   start_program watches the job table slot QDOS will use (first free, else SV_JBTOP) - stops when the job
   exists, before it is loaded; then a breakpoint at _MAIN.
 - FujiNet plan: docs/fujinet-plan.md (ROM port is the main candidate, SER2 for driver logic first).
+
+## Reference library (local, never in git)
+
+- Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
+  library first: `cd ../reference && _tools/find.sh PATTERN ql` (QL books). Name the source with book
+  and PDF page (e.g. "Programmierlexikon für den Atari ST p.90"). The text is OCR: check hex values
+  and tables on the PDF page itself. If the library is missing (another computer) or has nothing,
+  say so instead of guessing.
