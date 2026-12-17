@@ -1,0 +1,50 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-ql-and-fujinet",
+  "machine": "ql",
+  "name": "Sinclair QL",
+  "cpu": "68008",
+  "screen": { "columns": null, "rows": null, "note": "window based: mode 4 (512x256) or mode 8 (256x256); text size depends on the window and the character size" },
+  "languages": [
+    { "id": "c",   "tool": "C68 via xtc68 (qcc -ms)" },
+    { "id": "asm", "tool": "as68 (with C68), vasm (68000, Motorola syntax) for ROM images" }
+  ],
+  "network": {
+    "hardware": "none yet",
+    "emulated_by": null,
+    "library": null,
+    "note": "serial ser2 can be connected to a host pty (SER2=); a network for the QL is planned"
+  },
+  "emulator": "sQLux (pinned, kit patch for qlshot and MCP) with the Minerva 1.98 ROM",
+  "roms": [],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": null,
+    "parts": ["xtc68", "c68", "vasm", "sqlux"]
+  },
+  "program": {
+    "formats": ["qdos executable (no extension)", "rom (16K, ROM= for the ROM port)"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "DIR + PROG + BOOT",
+                 "kit_does": "the program's folder becomes WIN1_; run and shot start it with EXEC_W win1_name; mcp's start_program runs it" }
+  },
+  "commands": {
+    "check": "make check",
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  null
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot.txt", "build/shot-NAME.png (shot NAME in KEYS)", "build/shot.peek (PEEK=addr:len)"],
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "FRAMES = ms x 50 / 1000" },
+    "fps": 50,
+    "frames_mean": "emulated frames from power-on (default 500); the QL boots in about 100",
+    "keys": ["wait N", "type TEXT", "key NAME (CTRL+x ALT+x SHIFT+x)", "joy DIR", "shot NAME"],
+    "key_core": {"wait": "wait Nms", "bare_wait": "frames", "joy": "CTL1 = cursor keys, fire = SPACE"},
+    "needs": [],
+    "after": null
+  },
+  "mcp": { "name": "ql", "transport": "stdio", "command": "python3 tools/ql_mcp.py", "started_by": "make mcp" },
+  "ports": {}
+}

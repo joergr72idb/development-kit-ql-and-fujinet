@@ -57,6 +57,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   start_program watches the job table slot QDOS will use (first free, else SV_JBTOP) - stops when the job
   exists, before it is loaded; then a breakpoint at _MAIN.
 - FujiNet plan: docs/fujinet-plan.md (ROM port is the main candidate, SER2 for driver logic first).
+- `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
+  keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 
 ## Reference library (local, never in git)
 
