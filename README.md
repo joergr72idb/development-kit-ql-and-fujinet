@@ -26,7 +26,13 @@ tools/setup-linux.sh       # checks the apt packages, then builds everything mis
 make                       # the samples: build/ql/hello (C + a QDOS call in assembler), build/romhello.rom
 make run                   # sQLux in a window; WIN1_ is build/ql
 make shot KEYS='wait 100; type exec_w win1_hello; key RETURN' FRAMES=300   # headless, see below
+make shot PROGRAM=$PWD/build/ql/hello FRAMES=300   # the same: its folder is WIN1_, EXEC_W at start
 ```
+
+`PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit, for scripts
+and tools that drive several kits; here the program's folder becomes `WIN1_` (`DIR`), `run` and `shot` start it with
+`EXEC_W win1_name` as the `BOOT` line, and `mcp`'s `start_program` runs it (`PROG`). `DIR=`, `PROG=`
+and `BOOT=` still work and win. Use an absolute path when the program is not in the kit folder (`make -C` changes into the kit first).
 
 Linux needs these packages first (`setup-linux.sh` lists the missing ones and stops):
 `sudo apt install build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip`

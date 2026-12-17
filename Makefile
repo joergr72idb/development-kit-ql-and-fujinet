@@ -10,6 +10,9 @@
 #                     50 = 1 s) the screen -> build/shot.png; PEEK=addr:len dumps QL memory -> build/shot.peek.
 #                     KEYS: wait N | type TEXT | key NAME (RETURN SPACE ESC TAB UP DOWN LEFT RIGHT F1-F5,
 #                     CTRL+x ALT+x SHIFT+x) | shot NAME (extra screenshot build/shot-NAME.png)
+#   PROGRAM=path/name a QDOS program of your own (e.g. a C68 executable) for run, shot and mcp: its folder
+#                     becomes WIN1_ (DIR), run and shot start it with EXEC_W win1_name (unless BOOT is
+#                     given), mcp's start_program runs it (PROG) - the name every kit understands
 #   SER2=/dev/pts/N   connect QL ser2 to a host serial device / pty (run and shot)
 #   SPEED=0           unlimited speed instead of a real 7.5 MHz QL
 #   make mcp          sQLux for an AI agent: tools/ql_mcp.py (.mcp.json) drives and debugs it through the
@@ -30,6 +33,19 @@ PROG   ?=
 MCP_HIDDEN ?=
 BOOT   ?=
 SER2   ?=
+# PROGRAM=file: see above (DIR=, PROG= and BOOT= still work and win)
+PROGRAM ?=
+ifneq ($(PROGRAM),)
+ifeq ($(origin DIR),file)
+DIR    := $(abspath $(dir $(PROGRAM)))
+endif
+ifeq ($(origin PROG),file)
+PROG   := $(notdir $(PROGRAM))
+endif
+ifeq ($(origin BOOT),file)
+run shot: BOOT := EXEC_W win1_$(notdir $(PROGRAM))
+endif
+endif
 ROM    ?=
 export ROM
 SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
