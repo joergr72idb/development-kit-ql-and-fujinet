@@ -70,7 +70,7 @@ sun.hasenbraten.de, nothing of it is in this repository.
 
 For checking a program without watching it (scripts, AI assistants): `make shot` runs sQLux without a
 window (SDL offscreen driver), types `KEYS` and after `FRAMES` emulated frames (default 500, 50 = 1 s)
-writes `build/shot.png` (the screen, 512x256). `PEEK=addr:len` (C syntax, e.g. `0x28000:32`) dumps
+writes `build/shot.png` (the screen, 512x256) and `build/shot.txt` (the screen's text). `PEEK=addr:len` (C syntax, e.g. `0x28000:32`) dumps
 QL memory at the end into `build/shot.peek`. The log is `build/logs/shot.log`.
 
 `KEYS`: commands separated by `;` - `wait N` (frames), `type TEXT` (US layout; upper case and symbols
@@ -81,6 +81,12 @@ costs 4 frames per character. In a Makefile command line write `$` as `$$`.
 
 The QL boots in about 100 frames (Minerva, F1/F2 screen skipped). Note the QL character set:
 CHR$ 96 (`` ` ``) is `£`.
+
+`build/shot.txt`: the QL keeps no text in memory, and its windows can start at any pixel, so
+`tools/qltext.py` looks for the ROM font's characters at every position of the screenshot (any paper
+and ink, so also inverse text; CSIZE 0-3, mode 4 and 8, double height). Characters on the same pixel
+row make a line, in screen order, indented by x/6 spaces. Plain ASCII as in the other kits; graphics
+and redefined characters are left out.
 
 It is `tools/qlshot.c`, compiled into sQLux by the setup script together with
 `tools/patches/sqlux-qlshot.patch` (two hooks: one call per emulated frame, one per event loop

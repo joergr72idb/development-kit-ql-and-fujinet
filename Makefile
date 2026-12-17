@@ -24,6 +24,8 @@
 DEV    := $(CURDIR)
 QCC    := $(DEV)/opt/xtc68/bin/qcc
 SQLUX  ?= $(DEV)/opt/sqlux/sqlux
+# the system ROM (tools/sqlux-ini.sh's SYSROM): its font reads the text of a shot (tools/qltext.py)
+QLROM  := $(DEV)/opt/sqlux/roms/Minerva_1.98a1.bin
 VASM   := $(DEV)/opt/vasm/vasmm68k_mot
 export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 
@@ -84,12 +86,13 @@ run:
 shot:
 	mkdir -p build/shot-run build/shot-run/ram1 build/logs "$(DIR)"
 	tools/sqlux-ini.sh build/shot-run/sqlux.ini "$(abspath $(DIR))" $(DEV)/build/shot-run/ram1 "$(SER2)"
-	rm -f build/shot.png build/shot-*.png build/shot.peek
+	rm -f build/shot.png build/shot-*.png build/shot.peek build/shot.txt
 	cd build/shot-run && $(SDL_HEADLESS) QLSHOT_OUT=$(DEV)/build/shot QLSHOT_FRAMES=$(FRAMES) \
 	  QLSHOT_KEYS='$(KEYS)' QLSHOT_PEEK='$(PEEK)' timeout 600 $(SQLUX) -f sqlux.ini $(if $(BOOT),-b '$(BOOT)') \
 	  > $(DEV)/build/logs/shot.log 2>&1 || { cat $(DEV)/build/logs/shot.log; exit 1; }
 	@grep 'qlshot' build/logs/shot.log
-	@echo "screenshot: build/shot.png"
+	@python3 -I tools/qltext.py build/shot.png $(QLROM) build/shot.txt
+	@echo "screenshot: build/shot.png, text screen: build/shot.txt"
 
 # the socket and what the MCP server needs to know (WIN1_, PROG) in build/mcp; sQLux ends with quit
 mcp:
@@ -110,7 +113,7 @@ check:
 	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' 'tools/setup-linux.sh c68'; \
 	need '$(VASM)' 'vasm' 'tools/setup-linux.sh vasm'; \
 	need '$(SQLUX)' 'sQLux' 'tools/setup-linux.sh sqlux'; \
-	need '$(DEV)/opt/sqlux/roms/Minerva_1.98a1.bin' 'Minerva 1.98 ROM' 'tools/setup-linux.sh sqlux'; \
+	need '$(QLROM)' 'Minerva 1.98 ROM (also the font for build/shot.txt)' 'tools/setup-linux.sh sqlux'; \
 	cmd 'python3' 'sudo apt install python3'; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 

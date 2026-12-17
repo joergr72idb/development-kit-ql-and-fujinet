@@ -18,6 +18,13 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   sdl_*state). Hold 2 + release 2 frames works (tested: letters, digits, all US shifted symbols).
   The QL boots in ~100 frames. Tested 2026-12-05: hello (C + as68 MT.INF) shows "QDOS version: 1.98";
   `PRINT 6*7` = 42; PEEK 0x28000 = D254 (system variables).
+- `build/shot.txt` (2026-12-17): tools/qltext.py finds the font in the ROM by its format (Technical Guide p.126:
+  lowest char, count-1, 9 bytes, pixels bits 6-2, blank top row; Minerva 1.98: $1F, $60 at $B5AE - one char fewer
+  than the guide's default $61) and searches every pixel position (paper = the cell's top left pixel, exact
+  6x10 shape incl. blank top row/left column), sizes 1x/2x wide and high, via per-colour row bitmasks (~1.5 s).
+  Lines = same pixel row, spaces from the line's pitch, indent x/6; lone punctuation lines dropped (cursor).
+  Tested: hello job window over BASIC, PRINT, 2/5 spaces, CSIZE 1,0 and 2,1, INK 0 PAPER 7, MODE 8.
+  `QLROM` in the Makefile must follow sqlux-ini.sh's SYSROM.
 - sQLux reads `sqlux.ini` from the current folder: each mode has its own folder (build/run, build/shot-run),
   written by tools/sqlux-ini.sh. WIN1_ = a host folder (build/ql by default); XTcc trailers are read, so
   C68 executables run with `EXEC_W win1_name` straight from the host folder.
