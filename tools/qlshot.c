@@ -9,11 +9,14 @@
  *   QLSHOT_OUT     output prefix: <prefix>.png (the screen at the end), <prefix>.peek (PEEK dump)
  *   QLSHOT_FRAMES  emulated frames to run (50 = 1 s with PAL), default 500
  *   QLSHOT_KEYS    script, commands separated by ';' (\; = a ';' in the text):
- *                    wait N        wait N frames
- *                    type TEXT     type TEXT (US layout, upper case and symbols with SHIFT)
+ *                    wait N        wait N frames (wait Nms: N milliseconds)
+ *                    type TEXT     type TEXT (US layout, upper case and symbols with SHIFT; \n = ENTER)
  *                    key NAME      press one key: RETURN ENTER SPACE ESC TAB UP DOWN LEFT RIGHT
  *                                  F1..F5 BACKSPACE, a single character, or CTRL+x / ALT+x / SHIFT+x
+ *                    joy DIR       joystick CTL1, which the QL wires into the keyboard matrix as the
+ *                                  cursor keys and SPACE: up down left right fire
  *                    shot NAME     write the screen now to <prefix>-NAME.png
+ *                  wait, type, key and joy are the key script core every kit of the family understands.
  *   QLSHOT_PEEK    addr:len (C syntax, e.g. 0x28000:64) - hex dump of QL memory at the end
  *
  * Every key is held 2 frames and released for 2 frames (the 8049 IPC scans the keyboard each frame).
@@ -230,13 +233,40 @@ static int next_command(void)
 			continue;
 
 		if (!strncmp(c, "wait ", 5)) {
-			busy_until = frame + atoi(c + 5);
+			char *unit;
+			long n = strtol(c + 5, &unit, 10);
+			if (!strcmp(unit, "ms"))
+				n = (n * 50 + 500) / 1000;      /* 50 frames a second */
+			busy_until = frame + (int)n;
 			return 1;
 		}
 		if (!strncmp(c, "type ", 5)) {
 			seq_n = seq_i = seq_phase = 0;
-			for (const char *p = c + 5; *p; p++)
-				add_char(*p);
+			for (const char *p = c + 5; *p; p++) {
+				if (p[0] == '\\' && p[1] == 'n') {
+					seq_add(SDLK_RETURN, 0);
+					p++;
+				} else
+					add_char(*p);
+			}
+			busy_until = frame;
+			return 1;
+		}
+		if (!strncmp(c, "joy ", 4)) {
+			static const struct { const char *n; SDL_Keycode k; } j[] = {
+				{ "up", SDLK_UP }, { "down", SDLK_DOWN }, { "left", SDLK_LEFT },
+				{ "right", SDLK_RIGHT }, { "fire", SDLK_SPACE },
+			};
+			SDL_Keycode sym = 0;
+			for (size_t i = 0; i < sizeof j / sizeof j[0]; i++)
+				if (!strcasecmp(c + 4, j[i].n))
+					sym = j[i].k;
+			if (!sym) {
+				fprintf(stderr, "qlshot: joy up, down, left, right or fire, not '%s'\n", c + 4);
+				continue;
+			}
+			seq_n = seq_i = seq_phase = 0;
+			seq_add(sym, 0);
 			busy_until = frame;
 			return 1;
 		}

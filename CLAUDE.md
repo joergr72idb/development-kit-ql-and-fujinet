@@ -18,6 +18,10 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   sdl_*state). Hold 2 + release 2 frames works (tested: letters, digits, all US shifted symbols).
   The QL boots in ~100 frames. Tested 2026-12-05: hello (C + as68 MT.INF) shows "QDOS version: 1.98";
   `PRINT 6*7` = 42; PEEK 0x28000 = D254 (system variables).
+- Key script core (2026-12-17, same in all 8 kits): qlshot.c `wait Nms` (x50/1000 frames), `type` with `\n` =
+  ENTER, `joy DIR` = cursor keys + SPACE (CTL1 is wired into the keyboard matrix - Service Manual p.11; which keys:
+  common QL knowledge, the library has no table). After editing qlshot.c: cp into src/sQLux/src, `cmake --build
+  build/sqlux`, copy build/sqlux/sqlux to opt/sqlux/ (setup does it from scratch). Tested: CODE(INKEY$) = 208, 32, 27.
 - `build/shot.txt` (2026-12-17): tools/qltext.py finds the font in the ROM by its format (Technical Guide p.126:
   lowest char, count-1, 9 bytes, pixels bits 6-2, blank top row; Minerva 1.98: $1F, $60 at $B5AE - one char fewer
   than the guide's default $61) and searches every pixel position (paper = the cell's top left pixel, exact

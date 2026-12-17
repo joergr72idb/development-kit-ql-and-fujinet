@@ -73,11 +73,15 @@ window (SDL offscreen driver), types `KEYS` and after `FRAMES` emulated frames (
 writes `build/shot.png` (the screen, 512x256) and `build/shot.txt` (the screen's text). `PEEK=addr:len` (C syntax, e.g. `0x28000:32`) dumps
 QL memory at the end into `build/shot.peek`. The log is `build/logs/shot.log`.
 
-`KEYS`: commands separated by `;` - `wait N` (frames), `type TEXT` (US layout; upper case and symbols
-are typed with SHIFT; `\;` is a `;` in the text), `key NAME` (RETURN SPACE ESC TAB UP DOWN LEFT RIGHT
-F1-F5 BACKSPACE, a character, `CTRL+x`, `ALT+x`, `SHIFT+x`), `shot NAME` (an extra screenshot
+`KEYS`: commands separated by `;` - `wait N` (frames; `wait Nms`: milliseconds), `type TEXT` (US
+layout; upper case and symbols are typed with SHIFT; `\n` is ENTER, `\;` is a `;` in the text), `key NAME`
+(RETURN SPACE ESC TAB UP DOWN LEFT RIGHT F1-F5 BACKSPACE, a character, `CTRL+x`, `ALT+x`, `SHIFT+x`),
+`joy DIR` (joystick CTL1: the QL wires it into the keyboard as the cursor keys and SPACE - up, down,
+left, right, fire), `shot NAME` (an extra screenshot
 `build/shot-NAME.png` at that moment). Each key is held 2 frames and released 2 frames, so typing
-costs 4 frames per character. In a Makefile command line write `$` as `$$`.
+costs 4 frames per character. In a Makefile command line write `$` as `$$`. `wait`, `type`, `key`
+and `joy` are the key script core: they mean the same in every kit (`wait 500ms` is half a second
+everywhere).
 
 The QL boots in about 100 frames (Minerva, F1/F2 screen skipped). Note the QL character set:
 CHR$ 96 (`` ` ``) is `£`.
