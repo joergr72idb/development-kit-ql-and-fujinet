@@ -38,6 +38,10 @@ and `BOOT=` still work and win. Use an absolute path when the program is not in 
 as `ok`, `MISSING` (with the command that fixes it) or `optional`. It fails (make exits non-zero) when
 something required is missing, so scripts and tools can test a kit before they use it.
 
+`SHOT_MS=ms` sets how long `make shot` runs, in milliseconds, the same way in every kit (for scripts
+and tools that drive several kits). Here it becomes emulated frames from power-on: 50 per second. Each kit keeps its own
+starting point, and `KEYS` keep their own syntax and units.
+
 Linux needs these packages first (`setup-linux.sh` lists the missing ones and stops):
 `sudo apt install build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip`
 

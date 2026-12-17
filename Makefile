@@ -4,6 +4,7 @@
 #
 #   make              the samples: build/ql/hello (C + an assembler QDOS call), build/romhello.rom (vasm)
 #   ROM=file          put a ROM image (16K) into the ROM port at $C000 (run and shot), e.g. ROM=build/romhello.rom
+#   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run          start sQLux; WIN1_ = build/ql (or DIR=path/to/folder), BOOT='basic line' runs at start
 #   make shot KEYS='wait 100; type exec_w win1_hello; key RETURN'
@@ -28,6 +29,17 @@ export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 
 DIR    ?= $(DEV)/build/ql
 FRAMES ?= 500
+# SHOT_MS=ms: how long make shot runs, in milliseconds - the unit all kits share; here
+# 50 frames per second, counted from power-on (emulated frames) (FRAMES= still works and wins)
+SHOT_MS ?=
+ifneq ($(SHOT_MS),)
+ifneq ($(shell printf '%s' '$(SHOT_MS)' | grep -x '[0-9][0-9]*'),$(SHOT_MS))
+$(error SHOT_MS=$(SHOT_MS): a number of milliseconds, e.g. SHOT_MS=5000)
+endif
+ifeq ($(origin FRAMES),file)
+FRAMES := $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
+endif
+endif
 KEYS   ?=
 PEEK   ?=
 PROG   ?=
