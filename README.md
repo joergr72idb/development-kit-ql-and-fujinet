@@ -34,6 +34,10 @@ and tools that drive several kits; here the program's folder becomes `WIN1_` (`D
 `EXEC_W win1_name` as the `BOOT` line, and `mcp`'s `start_program` runs it (`PROG`). `DIR=`, `PROG=`
 and `BOOT=` still work and win. Use an absolute path when the program is not in the kit folder (`make -C` changes into the kit first).
 
+`make check` tells whether the kit is ready: every tool, ROM and system program the targets need,
+as `ok`, `MISSING` (with the command that fixes it) or `optional`. It fails (make exits non-zero) when
+something required is missing, so scripts and tools can test a kit before they use it.
+
 Linux needs these packages first (`setup-linux.sh` lists the missing ones and stops):
 `sudo apt install build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip`
 

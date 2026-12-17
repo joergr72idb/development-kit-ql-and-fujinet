@@ -4,6 +4,7 @@
 #
 #   make              the samples: build/ql/hello (C + an assembler QDOS call), build/romhello.rom (vasm)
 #   ROM=file          put a ROM image (16K) into the ROM port at $C000 (run and shot), e.g. ROM=build/romhello.rom
+#   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run          start sQLux; WIN1_ = build/ql (or DIR=path/to/folder), BOOT='basic line' runs at start
 #   make shot KEYS='wait 100; type exec_w win1_hello; key RETURN'
 #                     headless run (no window): types KEYS, after FRAMES emulated frames (default 500,
@@ -50,7 +51,7 @@ ROM    ?=
 export ROM
 SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
 
-.PHONY: all run shot mcp clean
+.PHONY: all run shot mcp clean check
 
 all: build/ql/hello build/romhello.rom
 
@@ -85,6 +86,21 @@ mcp:
 	printf '{"win1": "%s", "prog": "%s"}\n' "$(abspath $(DIR))" "$(PROG)" > build/mcp/session.json
 	cd build/mcp && $(if $(MCP_HIDDEN),$(SDL_HEADLESS)) QLMCP_SOCK=$(DEV)/build/mcp/ql.sock \
 	  $(SQLUX) -f sqlux.ini $(if $(BOOT),-b '$(BOOT)') 2>&1 | tee $(DEV)/build/logs/mcp.log
+
+# make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
+# (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+check:
+	@ok=1; \
+	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
+	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
+	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	need '$(QCC)' 'xtc68 qcc' 'tools/setup-linux.sh xtc68'; \
+	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' 'tools/setup-linux.sh c68'; \
+	need '$(VASM)' 'vasm' 'tools/setup-linux.sh vasm'; \
+	need '$(SQLUX)' 'sQLux' 'tools/setup-linux.sh sqlux'; \
+	need '$(DEV)/opt/sqlux/roms/Minerva_1.98a1.bin' 'Minerva 1.98 ROM' 'tools/setup-linux.sh sqlux'; \
+	cmd 'python3' 'sudo apt install python3'; \
+	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -rf build/ql build/romhello.rom build/shot* build/run build/mcp
