@@ -1,5 +1,10 @@
 # Development Kit for the Sinclair QL and FujiNet
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 A self-contained toolchain for Linux for Sinclair QL programs, tested in an emulator. Everything is
 built into `opt/` inside this folder. It is one of eight kits for classic
 computers (see [The other kits](#the-other-kits)).
