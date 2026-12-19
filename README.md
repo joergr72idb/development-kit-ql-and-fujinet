@@ -13,6 +13,9 @@ computers (see [The other kits](#the-other-kits)).
 (see [docs/fujinet-plan.md](docs/fujinet-plan.md)); the FujiNet part of the name is the goal, not a
 feature.
 
+***Still looking for a cheap Sinclair QL for testing - and maybe to build a FujiNet interface for it
+some day...***
+
 **Vibe coded:** this kit - the setup script, Makefile, tools, samples and docs - was generated with
 [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant, from prompts; every commit
 carries a `Co-Authored-By: Claude` line. The tools it builds are other people's work (see below).
