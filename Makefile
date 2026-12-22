@@ -15,6 +15,9 @@
 #   PROGRAM=path/name a QDOS program of your own (e.g. a C68 executable) for run, shot and mcp: its folder
 #                     becomes WIN1_ (DIR), run and shot start it with EXEC_W win1_name (unless BOOT is
 #                     given), mcp's start_program runs it (PROG) - the name every kit understands
+#   make new DIR=../my-game   a new C project from template/: my-game/core/ (the program, shared by the
+#                     kits) + my-game/platforms/ql/ (this machine's layer + Makefile); NAME=name for the
+#                     program (default: the folder's name). Another kit's make new adds its machine.
 #   make disk PROGRAM=path/name   a QL floppy image (720 KB, QL5A) with the program and a BOOT file that starts
 #                     it (EXEC_W flp1_name): IMAGE=path (default: beside the program, .img); qltools
 #   SER2=/dev/pts/N   connect QL ser2 to a host serial device / pty (run and shot)
@@ -67,7 +70,7 @@ ROM    ?=
 export ROM
 SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
 
-.PHONY: all run shot mcp clean check disk
+.PHONY: all run shot mcp clean check disk new
 
 all: build/ql/hello build/romhello.rom
 
@@ -122,6 +125,25 @@ check:
 
 clean:
 	rm -rf build/ql build/romhello.rom build/shot* build/run build/mcp
+
+# make new: core/ only where a file is missing (a second kit keeps the project's own program);
+# DIR and NAME only from the command line (WSL sets NAME in the environment: the computer's
+# name; the QL kit has a DIR of its own)
+NEW_MACHINE := ql
+NEW_NAME     = $(shell printf %s '$(if $(filter command line,$(origin NAME)),$(NAME),$(notdir $(abspath $(DIR))))' | tr A-Z a-z | tr -cd a-z0-9)
+new:
+	@[ '$(origin DIR)' = 'command line' ] || { echo 'usage: make new DIR=../my-game [NAME=mygame]'; exit 2; }
+	@[ ! -e '$(DIR)/platforms/$(NEW_MACHINE)' ] || { echo '$(DIR)/platforms/$(NEW_MACHINE) exists already'; exit 1; }
+	@n='$(NEW_NAME)'; n=$${n:-hello}; t='$(DIR)/platforms/$(NEW_MACHINE)'; \
+	mkdir -p '$(DIR)/core' "$$t" || exit 1; \
+	for f in template/core/*; do \
+	    if [ -e '$(DIR)/core/'$${f##*/} ]; then echo "$(DIR)/core/$${f##*/} is there already: kept"; \
+	    else cp "$$f" '$(DIR)/core/' || exit 1; fi; done; \
+	for f in template/platforms/$(NEW_MACHINE)/* template/platforms/$(NEW_MACHINE)/.gitignore; do \
+	    sed "s/@NAME@/$$n/g" "$$f" > "$$t/$${f##*/}" || exit 1; done; \
+	echo "$$t: $$n for the $(NEW_MACHINE) - next: cd $$t && make run"; \
+	case '$(abspath $(DIR))' in '$(abspath ..)'/*) ;; *) \
+	    echo "(the project is not next to this kit: build there with make DEV=$(CURDIR))";; esac
 
 # make disk: the program on a QL floppy image of its own (DS/DD, 720 KB, QDOS's QL5A format), for a
 # disk interface with a Gotek, a FujiNet or sQLux (DEVICE = FLP1,file,qdos-native). qltools writes

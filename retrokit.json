@@ -40,8 +40,12 @@
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null,
-    "disk":  "make disk PROGRAM={file} IMAGE={image}"
+    "disk":  "make disk PROGRAM={file} IMAGE={image}",
+    "new":   "make new DIR={dir} NAME={name}"
   },
+  "template": { "core": "template/core", "machine": "template/platforms/ql", "creates": "platforms/ql",
+               "program": "make -s program",
+               "note": "make new writes DIR/core/ (only missing files: the program, shared by all kits) and DIR/platforms/ql/ (machine layer + Makefile: make, run, shot, disk, program); in DIR/platforms/ql, make -s program prints the program's path" },
   "disk": { "format": "img", "extension": ".img", "boots": true,
            "note": "QL5A 720 KB floppy (qltools, setup part qltools) with a BOOT file: EXEC_W flp1_NAME when the QL boots from flp1_" },
   "shot": {
