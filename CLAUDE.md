@@ -9,6 +9,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   `CFLAGS=-U_FORTIFY_SOURCE` on Debian/Ubuntu. The C68 runtime is installed by xtc68's `sdk-install.sh`
   from the unzipped `INCLUDE_*`/`LIB_*` files into `opt/xtc68/share/qdos`.
 - `qcc` calls `qcpp`/`c68`/`as68`/`qld` from the PATH: put `opt/xtc68/bin` on it (the Makefile exports it).
+- The setup applies `tools/patches/xtc68-exit-codes.patch` (qcc's binary is built from `src/cc/cc.c`, NOT the
+  unused `qcc.c`): qcc passes on a failed pass's exit code, qld fails on undefined symbols and writes no program.
 - sQLux CMake: Ubuntu's sdl2-config.cmake fails on the hardened /usr (EXISTS) - `-DSDL2_DIR=tools/cmake`
   (pkg-config shim). The setup re-applies `tools/patches/sqlux-qlshot.patch` after `git checkout -f`;
   check it still applies when bumping `SQLUX_REV`.

@@ -1,0 +1,81 @@
+diff --git a/src/cc/cc.c b/src/cc/cc.c
+index db8aa2f..dc40e13 100644
+--- a/src/cc/cc.c
++++ b/src/cc/cc.c
+@@ -36,6 +36,8 @@
+ #include "cc.h"
+ #ifdef WIN32
+ #include <process.h>
++#elif !defined(QDOS)
++#include <sys/wait.h> /* WIFEXITED, WEXITSTATUS (kit patch) */
+ #endif /* WIN32 */
+ 
+ char _prog_name[] = CC;
+@@ -710,6 +712,14 @@ int command_line(CC_PASSES_t *preopts, int thispass, CC_PASSES_t *postopts, char
+    *	The most portable form is the system() call.
+    */
+   ret = system(cmdbuf);
++  /*
++   *	system() gives a wait status: exit code 1 is 256, and exit(256)
++   *	reaches the shell as 0. Pass on the exit code itself (kit patch).
++   */
++  if (ret == -1 || !WIFEXITED(ret))
++    ret = 1;
++  else
++    ret = WEXITSTATUS(ret);
+ #endif
+ 
+   free(cmdbuf);
+@@ -1208,6 +1218,7 @@ int main(int argc, char *argv[])
+   char inname[MAX_FNAME], outname[MAX_FNAME], workbuf[MAX_FNAME];
+   char *p, **ptrptr;
+   int ret = 0;
++  int failed = 0; /* the first failing pass of any file (kit patch) */
+ 
+   DBG_INIT();
+ #ifdef QDOS
+@@ -1518,6 +1529,8 @@ int main(int argc, char *argv[])
+ #endif /* QDOS */
+ #endif /* QL */
+         DBG(("MAIN", 0x18, "command failed (%d) - tidying up", ret));
++        if (!failed)
++          failed = ret;
+         (void)unlink(outname); /* remove failed output file */
+ #ifdef QDOS
+         if (no_continue()) {
+@@ -1584,7 +1597,7 @@ int main(int argc, char *argv[])
+    */
+   DBG(("MAIN", 0x18, "Is link required?  dolink=%d", dolink));
+   if (dolink == 0) {
+-    exit(ret);
++    exit(failed ? failed : ret); /* a later good file does not hide a failed one */
+   }
+   if (dolink && *OUTNAME) {
+     char tmparg[1024];
+diff --git a/src/ld/ldold.c b/src/ld/ldold.c
+index 6a22d65..aac172b 100644
+--- a/src/ld/ldold.c
++++ b/src/ld/ldold.c
+@@ -1725,8 +1725,13 @@ int main(int argc, char **argv) {
+     fprintf(list_file, "--------------------\n");
+   }
+   list_xsy(xsy_ll, 1);
+-  if (prgm_flag)
+-    write_prog();
++  if (prgm_flag) {
++    /* kit patch: no program from a failed link (make would take it as up to date) */
++    if (undefd_sym || double_sym || range_err)
++      (void)unlink(prgm_name);
++    else
++      write_prog();
++  }
+   if (symbol_flag) {
+     fprintf(list_file, "\nSymbol Table:\n");
+     fprintf(list_file, "-------------\n");
+@@ -1756,5 +1761,5 @@ int main(int argc, char **argv) {
+ 
+   if (lstng_flag)
+     fclose(list_file);
+-  return 0;
++  return (undefd_sym || double_sym || range_err) ? 1 : 0; /* kit patch: was always 0 */
+ }

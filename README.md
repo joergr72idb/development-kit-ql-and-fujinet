@@ -56,6 +56,12 @@ Linux needs these packages first (`setup-linux.sh` lists the missing ones and st
 xtc68 builds with meson; the setup script installs its own copy into `src/meson-venv` (pip), so no
 system package is needed for it. macOS is not done yet (sQLux and xtc68 both support it).
 
+The setup applies `tools/patches/xtc68-exit-codes.patch` to xtc68. Without it `qcc` exits with 0
+after a failed compile, assembly or link (it passed `system()`'s wait status to `exit()`, so exit
+code 1 arrived as 256 = 0), and `qld` wrote a program with undefined symbols: `make` went on and
+`make shot` ran the old program. With it, every failed pass fails the build, and a failed link
+leaves no program file. After pulling this change run `tools/setup-linux.sh xtc68` once.
+
 `make run` options: `ROM=build/romhello.rom` puts a 16K image into the ROM port at $C000, `DIR=path` maps another folder as `WIN1_`, `BOOT='basic line'` runs a SuperBASIC
 line at start, `SPEED=0` runs unlimited instead of a 7.5 MHz QL, `SER2=/dev/pts/N` connects QL `ser2`
 to a host serial device or pty, `SOUND=1` turns sound on.
@@ -224,7 +230,8 @@ hardware fact, and to name book and page; without the folder it says so instead 
 ## Licence
 
 The kit's own files (scripts, samples, Makefile, MCP server, disassembler): MIT, see
-[LICENSE](LICENSE). Each part it builds keeps its own licence. `tools/patches/sqlux-qlshot.patch`,
+[LICENSE](LICENSE). Each part it builds keeps its own licence (`tools/patches/xtc68-exit-codes.patch`
+is offered under xtc68's). `tools/patches/sqlux-qlshot.patch`,
 `tools/qlshot.c` and `tools/qlmcp.c` are built into sQLux and are offered under sQLux's licence as
 well (its `COPYRIGHT`, which covers enhancements to the emulator and allows no further
 restrictions). vasm may only be used non-commercially and is never part of this repository.

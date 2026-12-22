@@ -57,6 +57,9 @@ meson_bin() {
 build_xtc68() {
     step xtc68 xtc68
     clone https://codeberg.org/stronnag/xtc68.git xtc68 "$XTC68_REV"
+    # kit patch: qcc passes on the exit code of a failed pass (system() status), qld fails on
+    # undefined symbols and writes no program then - before, both exited 0 and make went on
+    git -C "$SRC/xtc68" apply "$K/tools/patches/xtc68-exit-codes.patch"
     MB="$(meson_bin)"
     # Debian/Ubuntu's _FORTIFY_SOURCE turns unchecked read/write results into errors (xtc68 README)
     ( cd "$SRC/xtc68" && rm -rf build && PATH="$MB:$PATH" CFLAGS="-U_FORTIFY_SOURCE" \
