@@ -70,7 +70,7 @@ ROM    ?=
 export ROM
 SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
 
-.PHONY: all run shot mcp clean check disk new
+.PHONY: all run shot mcp clean check disk new versions
 
 all: build/ql/hello build/romhello.rom
 
@@ -109,6 +109,11 @@ mcp:
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
 # (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+# make versions: what this kit has built on this computer, one "name: version" line per part
+# (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
+versions:
+	@tools/versions.sh
+
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
