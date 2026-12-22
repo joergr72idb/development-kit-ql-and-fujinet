@@ -16,6 +16,16 @@
     "note": "serial ser2 can be connected to a host pty (SER2=); a network for the QL is planned"
   },
   "emulator": "sQLux (pinned, kit patch for qlshot and MCP) with the Minerva 1.98 ROM",
+  "vendor": "Sinclair",
+  "credits": [
+    {"name": "xtc68", "by": "Jonathan Hudson and contributors", "role": "the C68 cross compiler", "url": "https://codeberg.org/stronnag/xtc68"},
+    {"name": "C68 for QDOS", "by": "Dave Walker and the C68 team", "role": "the compiler and its runtime", "url": "https://sinclairql.net/djw/c/index.html"},
+    {"name": "sQLux", "by": "Graeme Gregory and contributors, based on uQLX by Richard Zidlicky", "role": "the emulator", "url": "https://github.com/SinclairQL/sQLux"},
+    {"name": "qltools", "by": "Giuseppe Zanetti, Richard Zidlicky, Jonathan Hudson, Norman Dunbar and others", "role": "QL floppy images", "url": "https://github.com/NormanDunbar/qltools"},
+    {"name": "vasm", "by": "Volker Barthelmann, Frank Wille", "role": "the assembler", "url": "http://sun.hasenbraten.de/vasm/"},
+    {"name": "Minerva", "by": "Laurence Reeves, released by TF Services", "role": "the QL ROM", "url": "https://github.com/SinclairQL/sQLux/tree/master/roms"},
+    {"name": "Toolkit II", "by": "Tony Tebby", "role": "the SuperBASIC extensions"}
+  ],
   "roms": [],
   "setup": {
     "linux": "tools/setup-linux.sh",
