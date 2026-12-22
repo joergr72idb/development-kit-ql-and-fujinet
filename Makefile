@@ -15,6 +15,8 @@
 #   PROGRAM=path/name a QDOS program of your own (e.g. a C68 executable) for run, shot and mcp: its folder
 #                     becomes WIN1_ (DIR), run and shot start it with EXEC_W win1_name (unless BOOT is
 #                     given), mcp's start_program runs it (PROG) - the name every kit understands
+#   make disk PROGRAM=path/name   a QL floppy image (720 KB, QL5A) with the program and a BOOT file that starts
+#                     it (EXEC_W flp1_name): IMAGE=path (default: beside the program, .img); qltools
 #   SER2=/dev/pts/N   connect QL ser2 to a host serial device / pty (run and shot)
 #   SPEED=0           unlimited speed instead of a real 7.5 MHz QL
 #   make mcp          sQLux for an AI agent: tools/ql_mcp.py (.mcp.json) drives and debugs it through the
@@ -65,7 +67,7 @@ ROM    ?=
 export ROM
 SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
 
-.PHONY: all run shot mcp clean check
+.PHONY: all run shot mcp clean check disk
 
 all: build/ql/hello build/romhello.rom
 
@@ -109,6 +111,7 @@ check:
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
 	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	may '$(QLTOOLS)' 'qltools (make disk)' 'not there: tools/setup-linux.sh qltools'; \
 	need '$(QCC)' 'xtc68 qcc' 'tools/setup-linux.sh xtc68'; \
 	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' 'tools/setup-linux.sh c68'; \
 	need '$(VASM)' 'vasm' 'tools/setup-linux.sh vasm'; \
@@ -119,3 +122,21 @@ check:
 
 clean:
 	rm -rf build/ql build/romhello.rom build/shot* build/run build/mcp
+
+# make disk: the program on a QL floppy image of its own (DS/DD, 720 KB, QDOS's QL5A format), for a
+# disk interface with a Gotek, a FujiNet or sQLux (DEVICE = FLP1,file,qdos-native). qltools writes
+# C68 programs as executables with the data space from their XTcc trailer. A BOOT file starts the
+# program when the QL boots from flp1_. qltools turns '.' in a name into '_' (QDOS style).
+QLTOOLS := $(DEV)/opt/qltools/qltools
+IMAGE   ?= $(basename $(PROGRAM)).img
+QLNAME  := $(shell printf '%s' '$(notdir $(PROGRAM))' | tr . _)
+disk:
+	@[ -f '$(PROGRAM)' ] || { echo "make disk: PROGRAM=file is missing or does not exist"; exit 2; }
+	@[ -x '$(QLTOOLS)' ] || { echo "make disk needs qltools: tools/setup-linux.sh qltools"; exit 2; }
+	@mkdir -p '$(dir $(IMAGE))'
+	@if [ '$(suffix $(PROGRAM))' = .img ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
+	  rm -rf build/disk '$(IMAGE)' && mkdir -p build/disk && cp '$(PROGRAM)' 'build/disk/$(QLNAME)' && \
+	  printf '10 EXEC_W flp1_%s\n' '$(QLNAME)' > build/disk/BOOT && \
+	  '$(QLTOOLS)' '$(abspath $(IMAGE))' -fdd '$(shell printf '%.10s' '$(QLNAME)')' >/dev/null && \
+	  ( cd build/disk && '$(QLTOOLS)' '$(abspath $(IMAGE))' -W BOOT '$(QLNAME)' ) >/dev/null && rm -rf build/disk; fi
+	@echo "disk image: $(IMAGE)"

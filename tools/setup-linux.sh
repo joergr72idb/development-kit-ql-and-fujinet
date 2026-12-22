@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the toolchain into opt/ (sources in src/). Linux (Debian/Ubuntu with apt, Ubuntu 26.04 x86_64 tested).
 #   tools/setup-linux.sh               build everything that is missing
-#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 vasm sqlux
+#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 vasm sqlux qltools
 set -e
 
 K="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,6 +12,7 @@ JOBS="$(nproc)"
 XTC68_REV=2066992                 # codeberg.org/stronnag/xtc68 (C68 cross compiler: qcc, c68, as68, qld)
 C68_URL=https://sinclairql.net/djw/c/424frun1.zip   # C68 4.24f runtime disk 1: headers + libraries
 VASM_REV=a13e7e7                  # github.com/StarWolf3000/vasm-mirror (vasm 2.0f, 2026-07-10)
+QLTOOLS_REV=59fa556               # qltools (QL floppy images for make disk): "copyrighted, but freely distributable"
 SQLUX_REV=be8ec9a                 # github.com/SinclairQL/sQLux master (2.0.0-rc4) - tools/patches must apply
 
 mkdir -p "$SRC" "$OPT" "$LOG"
@@ -88,6 +89,16 @@ build_vasm() {
     ls "$OPT/vasm/vasmm68k_mot"
 }
 
+# qltools: QL floppy images (QL5A, 720 KB) for make disk; it reads the XTcc trailer of C68 programs
+# itself, so they stay executable with their data space
+build_qltools() {
+    step qltools qltools
+    clone https://github.com/NormanDunbar/qltools.git qltools "$QLTOOLS_REV"
+    ( cd "$SRC/qltools" && make unix ) >"$LOG/qltools.log" 2>&1
+    mkdir -p "$OPT/qltools" && cp "$SRC/qltools/Unix/qltools" "$OPT/qltools/"
+    ls "$OPT/qltools/qltools"
+}
+
 # sQLux + tools/qlshot.c (headless make shot). SDL2 via tools/cmake/SDL2Config.cmake (pkg-config):
 # Ubuntu's sdl2-config.cmake checks that /usr EXISTS, which fails on a hardened /usr.
 build_sqlux() {
@@ -108,11 +119,12 @@ if [ $# -eq 0 ]; then
     [ -x "$OPT/xtc68/bin/qcc" ]                 || build_xtc68
     [ -f "$OPT/xtc68/share/qdos/lib/libc.a" ]   || get_c68
     [ -x "$OPT/vasm/vasmm68k_mot" ]             || build_vasm
+    [ -x "$OPT/qltools/qltools" ]               || build_qltools
     [ -x "$OPT/sqlux/sqlux" ]                   || build_sqlux
 else
     for part in "$@"; do
         case "$part" in
-            xtc68) build_xtc68 ;; c68) get_c68 ;; vasm) build_vasm ;; sqlux) build_sqlux ;;
+            xtc68) build_xtc68 ;; c68) get_c68 ;; vasm) build_vasm ;; sqlux) build_sqlux ;; qltools) build_qltools ;;
             *) echo "unknown part: $part"; exit 1 ;;
         esac
     done

@@ -171,6 +171,15 @@ When the agent's connection ends, its breakpoints and watches are deleted and a 
   the host device ("Serial reception through the IPC is not emulated yet", sQLux docs, `IPC_ROM`).
   A serial driver that works here proves the logic, not the speed.
 
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/game                    # -> /path/to/game.img     # IMAGE=path: somewhere else
+```
+
+A QL floppy image (DS/DD 720 KB, QDOS's QL5A format) with the program and a `BOOT` file (`10 EXEC_W flp1_game`), so the QL starts it when it boots from `flp1_`. [qltools](https://github.com/NormanDunbar/qltools) writes it (`tools/setup-linux.sh qltools`); it keeps C68 programs executable with the data space from their XTcc trailer. A `.` in the name becomes `_`. sQLux reads such images: `DEVICE = FLP1,game.img,qdos-native` (and `BOOT_DEVICE = FLP1`). Tested: sQLux boots the image and the `BOOT` file starts `hello`.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
+
 ## The kit for tools: `retrokit.json`
 
 `retrokit.json` describes this kit for scripts and tools that drive several kits the same way
@@ -204,6 +213,7 @@ versions, plus a Makefile and settings that wire it together; the additions are 
 - [xtc68](https://codeberg.org/stronnag/xtc68) - the C68 cross compiler (Jonathan Hudson and contributors)
 - [C68 for QDOS](https://sinclairql.net/djw/c/index.html) - the compiler and its runtime (Dave Walker and the C68 team), hosted by Dilwyn Jones
 - [sQLux](https://github.com/SinclairQL/sQLux) - the emulator (Graeme Gregory and contributors), based on uQLX by Richard Zidlicky; its own licence (`COPYRIGHT` in its sources)
+- [qltools](https://github.com/NormanDunbar/qltools) - QL floppy images for `make disk` (Giuseppe Zanetti, Richard Zidlicky, Jonathan Hudson, Norman Dunbar and others; "copyrighted software, but freely distributable", its `docs/changes.txt`)
 - [vasm](http://sun.hasenbraten.de/vasm/) - the assembler (Volker Barthelmann, Frank Wille), via the [GitHub mirror](https://github.com/StarWolf3000/vasm-mirror) by StarWolf3000
 - [Minerva](https://github.com/SinclairQL/sQLux/tree/master/roms) - the QL ROM by Laurence Reeves, released
   under the GPL by TF Services (Tony Firshman); comes with sQLux

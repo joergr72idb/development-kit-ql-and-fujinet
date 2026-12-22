@@ -39,8 +39,11 @@
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
-    "stop":  null
+    "stop":  null,
+    "disk":  "make disk PROGRAM={file} IMAGE={image}"
   },
+  "disk": { "format": "img", "extension": ".img", "boots": true,
+           "note": "QL5A 720 KB floppy (qltools, setup part qltools) with a BOOT file: EXEC_W flp1_NAME when the QL boots from flp1_" },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.txt", "build/shot-NAME.png (shot NAME in KEYS)", "build/shot.peek (PEEK=addr:len)"],
     "shot_ms": { "variable": "SHOT_MS", "becomes": "FRAMES = ms x 50 / 1000" },
