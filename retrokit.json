@@ -27,6 +27,12 @@
     "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "DIR + PROG + BOOT",
                  "kit_does": "the program's folder becomes WIN1_; run and shot start it with EXEC_W win1_name; mcp's start_program runs it" }
   },
+  "memory": {
+    "read": "qdos-xtcc",
+    "areas": [
+      { "name": "RAM", "size": 786432, "note": "code + C68 dataspace (XTcc trailer), against the 768 KB of sQLux with RAMTOP 896 (tools/sqlux-ini.sh); Minerva, SuperBASIC and the screen use part of it" }
+    ]
+  },
   "commands": {
     "check": "make check",
     "build": "make",
