@@ -7,7 +7,7 @@
   "screen": { "columns": null, "rows": null, "note": "window based: mode 4 (512x256) or mode 8 (256x256); text size depends on the window and the character size" },
   "languages": [
     { "id": "c",   "tool": "C68 via xtc68 (qcc -ms)" },
-    { "id": "asm", "tool": "as68 (with C68), vasm (68000, Motorola syntax) for ROM images" }
+    { "id": "asm", "tool": "as68 (with C68); GNU as for the 68000 (apt: binutils-m68k-linux-gnu) for ROM images" }
   ],
   "network": {
     "hardware": "none yet",
@@ -22,7 +22,7 @@
     {"name": "C68 for QDOS", "by": "Dave Walker and the C68 team", "role": "the compiler and its runtime", "url": "https://sinclairql.net/djw/c/index.html"},
     {"name": "sQLux", "by": "Graeme Gregory and contributors, based on uQLX by Richard Zidlicky", "role": "the emulator", "url": "https://github.com/SinclairQL/sQLux"},
     {"name": "qltools", "by": "Giuseppe Zanetti, Richard Zidlicky, Jonathan Hudson, Norman Dunbar and others", "role": "QL floppy images", "url": "https://github.com/NormanDunbar/qltools"},
-    {"name": "vasm", "by": "Volker Barthelmann, Frank Wille", "role": "the assembler", "url": "http://sun.hasenbraten.de/vasm/"},
+    {"name": "GNU Binutils", "by": "the GNU project", "role": "the assembler for ROM images", "url": "https://www.gnu.org/software/binutils/"},
     {"name": "Minerva", "by": "Laurence Reeves, released by TF Services", "role": "the QL ROM", "url": "https://github.com/SinclairQL/sQLux/tree/master/roms"},
     {"name": "Toolkit II", "by": "Tony Tebby", "role": "the SuperBASIC extensions"}
   ],
@@ -30,7 +30,7 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": null,
-    "parts": ["xtc68", "c68", "vasm", "sqlux"]
+    "parts": ["xtc68", "c68", "sqlux"]
   },
   "program": {
     "formats": ["qdos executable (no extension)", "rom (16K, ROM= for the ROM port)"],

@@ -24,7 +24,7 @@ carries a `Co-Authored-By: Claude` line. The tools it builds are other people's 
 |---|---|---|
 | [xtc68](https://codeberg.org/stronnag/xtc68) | git 2066992 | C68 cross compiler for POSIX: `qcc` (driver), `c68`, `as68` (68000 assembler), `qld` (linker) |
 | [C68 runtime](https://sinclairql.net/djw/c/index.html) | 4.24f | headers and libraries (`424frun1.zip`, freeware, from Dilwyn Jones' C68 page) |
-| [vasm](https://github.com/StarWolf3000/vasm-mirror) | 2.0f (mirror a13e7e7) | 68000 assembler, Motorola syntax (`vasmm68k_mot`): ROM images with `-Fbin` |
+| [GNU Binutils](https://www.gnu.org/software/binutils/) for the 68000 | 2.46 (apt, tested) | `m68k-linux-gnu-as` + `objcopy` (package `binutils-m68k-linux-gnu`): ROM images |
 | [sQLux](https://github.com/SinclairQL/sQLux) | git be8ec9a (2.0.0-rc4) | QL emulator (SDL2) with Minerva 1.98 ROM (GPL), Toolkit II, host folders as QDOS drives |
 
 ## Setup and use
@@ -81,13 +81,18 @@ it starts directly from the host folder: `EXEC_W win1_prog`. Assembler for `as68
 `.globl _name`, Motorola syntax; C68 returns results in D0 and expects D2-D7/A2-A5 preserved
 (see `samples/qdosver.s`).
 
-A ROM for the ROM port: `samples/romhello.asm` (vasm, `-Fbin`, `org $c000`, filled to 16K). It has the
+A ROM for the ROM port: `samples/romhello.s` (GNU as syntax, position independent, `objcopy -O binary`,
+filled to 16K). It has the
 QDOS ROM header (`$4AFB0001`, offset of the SuperBASIC procedure list, offset of an init routine, name
 line), so at boot QDOS links its procedure `HELLO`, which prints a line in `#1` through `UT_MTEXT`.
 This is the frame a FujiNet driver ROM would start from. Try it:
 `make shot ROM=build/romhello.rom KEYS='wait 100; type hello; key RETURN' FRAMES=250`.
-vasm is free for non-commercial use (its `LICENSE`): the setup builds it from the GitHub mirror of
-sun.hasenbraten.de, nothing of it is in this repository.
+GNU as comes from the distribution (`sudo apt install binutils-m68k-linux-gnu`); `make check` names
+the tested version (2.46) and prints a note when yours differs. Its syntax is GNU's: registers with `%`
+(`%a0`), comments with `|`, hex as `0x`, `.word`/`.long`/`.ascii`. Up to `v1.0` the kit used vasm, built
+from a GitHub mirror; that mirror was emptied in December 2026 (vasm's author no longer offers its
+source for public download), so `v1.0` no longer sets up from scratch - use `v1.1` or newer. GNU as
+gives the same 16K ROM, byte for byte.
 
 ## Headless runs: `make shot`
 
@@ -128,7 +133,7 @@ it. sQLux has no debugger of its own, so the kit adds one: `tools/qlmcp.c`, comp
 like `qlshot` (two more hooks: before each instruction while a breakpoint, watch or step is set, and
 in the emulation thread's loop). It answers on a Unix socket, `build/mcp/ql.sock` (owner only), and
 does nothing without `QLMCP_SOCK` in the environment. The disassembler is `tools/m68kdis.py`
-(68000, Motorola syntax as vasm reads it).
+(68000, classic Motorola syntax, as as68 reads it).
 
 ```sh
 make mcp                         # sQLux in a window, WIN1_ = build/ql
@@ -163,8 +168,8 @@ A session (tested 2026-12-09 on Debian 13, with and without a window):
 | `type_text` `CLS: FOR i=1 TO 3: PRINT i*i: END FOR i` | 1, 4, 9 in the screenshot |
 | `jobs` | SuperBASIC and `C_Program` (hello) with their code addresses |
 
-The disassembler was checked against vasm: 111 instructions of every group, re-assembled from its
-output, gave the same 320 bytes.
+The disassembler was checked against vasm (up to `v1.0` the kit's assembler): 111 instructions of
+every group, re-assembled from its output, gave the same 320 bytes.
 
 When the agent's connection ends, its breakpoints and watches are deleted and a stopped QL runs on.
 
@@ -247,7 +252,8 @@ versions, plus a Makefile and settings that wire it together; the additions are 
 - [C68 for QDOS](https://sinclairql.net/djw/c/index.html) - the compiler and its runtime (Dave Walker and the C68 team), hosted by Dilwyn Jones
 - [sQLux](https://github.com/SinclairQL/sQLux) - the emulator (Graeme Gregory and contributors), based on uQLX by Richard Zidlicky; its own licence (`COPYRIGHT` in its sources)
 - [qltools](https://github.com/NormanDunbar/qltools) - QL floppy images for `make disk` (Giuseppe Zanetti, Richard Zidlicky, Jonathan Hudson, Norman Dunbar and others; "copyrighted software, but freely distributable", its `docs/changes.txt`)
-- [vasm](http://sun.hasenbraten.de/vasm/) - the assembler (Volker Barthelmann, Frank Wille), via the [GitHub mirror](https://github.com/StarWolf3000/vasm-mirror) by StarWolf3000
+- [GNU Binutils](https://www.gnu.org/software/binutils/) - the assembler for ROM images (`as`, `objcopy`; the GNU project, GPL), from the distribution
+- [vasm](http://sun.hasenbraten.de/vasm/) by Volker Barthelmann and Frank Wille was the kit's assembler up to `v1.0`, thanks
 - [Minerva](https://github.com/SinclairQL/sQLux/tree/master/roms) - the QL ROM by Laurence Reeves, released
   under the GPL by TF Services (Tony Firshman); comes with sQLux
 - Toolkit II - the SuperBASIC extensions by Tony Tebby, freely available; comes with sQLux
@@ -277,4 +283,4 @@ The kit's own files (scripts, samples, Makefile, MCP server, disassembler): MIT,
 is offered under xtc68's). `tools/patches/sqlux-qlshot.patch`,
 `tools/qlshot.c` and `tools/qlmcp.c` are built into sQLux and are offered under sQLux's licence as
 well (its `COPYRIGHT`, which covers enhancements to the emulator and allows no further
-restrictions). vasm may only be used non-commercially and is never part of this repository.
+restrictions).

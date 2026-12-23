@@ -1,8 +1,8 @@
 # Development kit for the Sinclair QL (+ FujiNet, planned): xtc68 (C68 cross compiler: qcc, c68, as68, qld)
-# with the C68 4.24f runtime, vasm (68000 assembler, Motorola syntax) and sQLux (emulator, Minerva 1.98
-# ROM). All tools live in opt/ (built by tools/setup-linux.sh).
+# with the C68 4.24f runtime, GNU as for the 68000 (ROM images; apt: binutils-m68k-linux-gnu) and sQLux
+# (emulator, Minerva 1.98 ROM). The tools live in opt/ (built by tools/setup-linux.sh), GNU as comes from apt.
 #
-#   make              the samples: build/ql/hello (C + an assembler QDOS call), build/romhello.rom (vasm)
+#   make              the samples: build/ql/hello (C + an assembler QDOS call), build/romhello.rom (GNU as)
 #   ROM=file          put a ROM image (16K) into the ROM port at $C000 (run and shot), e.g. ROM=build/romhello.rom
 #   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
@@ -31,7 +31,9 @@ QCC    := $(DEV)/opt/xtc68/bin/qcc
 SQLUX  ?= $(DEV)/opt/sqlux/sqlux
 # the system ROM (tools/sqlux-ini.sh's SYSROM): its font reads the text of a shot (tools/qltext.py)
 QLROM  := $(DEV)/opt/sqlux/roms/Minerva_1.98a1.bin
-VASM   := $(DEV)/opt/vasm/vasmm68k_mot
+# GNU as + objcopy for the 68000 (Debian/Ubuntu package binutils-m68k-linux-gnu) - from PATH
+M68K_AS      ?= m68k-linux-gnu-as
+M68K_OBJCOPY ?= m68k-linux-gnu-objcopy
 export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 
 DIR    ?= $(DEV)/build/ql
@@ -78,9 +80,10 @@ build/ql/hello: samples/hello.c samples/qdosver.s
 	mkdir -p build/ql
 	$(QCC) -O -ms -o $@ samples/hello.c samples/qdosver.s
 
-build/romhello.rom: samples/romhello.asm
+build/romhello.rom: samples/romhello.s
 	mkdir -p build
-	$(VASM) -quiet -Fbin -m68000 -o $@ $<
+	$(M68K_AS) -m68000 -o build/romhello.o $<
+	$(M68K_OBJCOPY) -O binary build/romhello.o $@
 
 # sQLux reads sqlux.ini from the current folder: each mode gets its own folder in build/
 run:
@@ -112,24 +115,29 @@ mcp:
 # make versions: what this kit has built on this computer, one "name: version" line per part
 # (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
 versions:
-	@tools/versions.sh
+	@tools/versions.sh 'GNU as (68000)=$(M68K_AS) --version'
 
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
 	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	tested() { v=$$($$2 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1); [ -n "$$v" ] || return 0; \
+	  if [ "$$v" = "$$3" ]; then printf 'ok        %s %s (the tested version)\n' "$$1" "$$v"; \
+	  else printf 'note      %s %s here, the kit was tested with %s: builds and shots may differ\n' "$$1" "$$v" "$$3"; fi; }; \
 	may '$(QLTOOLS)' 'qltools (make disk)' 'not there: tools/setup-linux.sh qltools'; \
 	need '$(QCC)' 'xtc68 qcc' 'tools/setup-linux.sh xtc68'; \
 	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' 'tools/setup-linux.sh c68'; \
-	need '$(VASM)' 'vasm' 'tools/setup-linux.sh vasm'; \
+	cmd '$(M68K_AS)' 'sudo apt install binutils-m68k-linux-gnu (GNU as for the 68000: ROM images)'; \
+	cmd '$(M68K_OBJCOPY)' 'sudo apt install binutils-m68k-linux-gnu'; \
+	tested 'GNU as (68000)' '$(M68K_AS) --version' '2.46'; \
 	need '$(SQLUX)' 'sQLux' 'tools/setup-linux.sh sqlux'; \
 	need '$(QLROM)' 'Minerva 1.98 ROM (also the font for build/shot.txt)' 'tools/setup-linux.sh sqlux'; \
 	cmd 'python3' 'sudo apt install python3'; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
-	rm -rf build/ql build/romhello.rom build/shot* build/run build/mcp
+	rm -rf build/ql build/romhello.rom build/romhello.o build/shot* build/run build/mcp
 
 # make new: core/ only where a file is missing (a second kit keeps the project's own program);
 # DIR and NAME only from the command line (WSL sets NAME in the environment: the computer's

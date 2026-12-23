@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the toolchain into opt/ (sources in src/). Linux (Debian/Ubuntu with apt, Ubuntu 26.04 x86_64 tested).
 #   tools/setup-linux.sh               build everything that is missing
-#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 vasm sqlux qltools
+#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 sqlux qltools
 set -e
 
 K="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +11,6 @@ JOBS="$(nproc)"
 # pinned versions (as tested 2026-12-05)
 XTC68_REV=2066992                 # codeberg.org/stronnag/xtc68 (C68 cross compiler: qcc, c68, as68, qld)
 C68_URL=https://sinclairql.net/djw/c/424frun1.zip   # C68 4.24f runtime disk 1: headers + libraries
-VASM_REV=a13e7e7                  # github.com/StarWolf3000/vasm-mirror (vasm 2.0f, 2026-07-10)
 QLTOOLS_REV=59fa556               # qltools (QL floppy images for make disk): "copyrighted, but freely distributable"
 SQLUX_REV=be8ec9a                 # github.com/SinclairQL/sQLux master (2.0.0-rc4) - tools/patches must apply
 
@@ -45,7 +44,9 @@ clone() {  # clone <url> <dir> <ref>
 }
 
 prereqs() {
-    apt_need build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip
+    # binutils-m68k-linux-gnu: GNU as + objcopy for the 68000 (ROM images; tested: 2.46)
+    apt_need build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip \
+        binutils-m68k-linux-gnu
 }
 
 # xtc68 builds with meson: a private one in src/meson-venv (no system package needed)
@@ -78,16 +79,6 @@ get_c68() {
     ls "$OPT/xtc68/share/qdos/lib/libc.a"
 }
 
-# vasm (Motorola syntax, 68000 family): the ROM sample (-Fbin). Its licence allows non-commercial use and
-# unmodified redistribution only: built here, never committed.
-build_vasm() {
-    step vasm vasm
-    clone https://github.com/StarWolf3000/vasm-mirror.git vasm "$VASM_REV"
-    ( cd "$SRC/vasm" && make CPU=m68k SYNTAX=mot -j"$JOBS" ) >"$LOG/vasm.log" 2>&1
-    rm -rf "$OPT/vasm" && mkdir -p "$OPT/vasm"
-    cp "$SRC/vasm/vasmm68k_mot" "$SRC/vasm/vobjdump" "$OPT/vasm/"
-    ls "$OPT/vasm/vasmm68k_mot"
-}
 
 # qltools: QL floppy images (QL5A, 720 KB) for make disk; it reads the XTcc trailer of C68 programs
 # itself, so they stay executable with their data space
@@ -118,13 +109,12 @@ if [ $# -eq 0 ]; then
     prereqs
     [ -x "$OPT/xtc68/bin/qcc" ]                 || build_xtc68
     [ -f "$OPT/xtc68/share/qdos/lib/libc.a" ]   || get_c68
-    [ -x "$OPT/vasm/vasmm68k_mot" ]             || build_vasm
     [ -x "$OPT/qltools/qltools" ]               || build_qltools
     [ -x "$OPT/sqlux/sqlux" ]                   || build_sqlux
 else
     for part in "$@"; do
         case "$part" in
-            xtc68) build_xtc68 ;; c68) get_c68 ;; vasm) build_vasm ;; sqlux) build_sqlux ;; qltools) build_qltools ;;
+            xtc68) build_xtc68 ;; c68) get_c68 ;; vasm) echo "vasm is no longer part of the kit (since v1.1): GNU as from apt (binutils-m68k-linux-gnu)" ;; sqlux) build_sqlux ;; qltools) build_qltools ;;
             *) echo "unknown part: $part"; exit 1 ;;
         esac
     done

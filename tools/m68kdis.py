@@ -1,4 +1,4 @@
-"""m68kdis.py - a 68000 disassembler (Motorola syntax, as vasm and as68 read it) for tools/ql_mcp.py.
+"""m68kdis.py - a 68000 disassembler (Motorola syntax, as as68 reads it) for tools/ql_mcp.py.
 
     dis(read, addr, sym=None) -> (text, length)
 read(addr) returns the byte at addr (an int), sym(addr) a name for an address or None.
