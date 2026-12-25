@@ -21,4 +21,4 @@ INI
 # INI_EXTRA: more lines for sqlux.ini (a patched sQLux's own options, e.g. fujinet-ql's FUJINET = <device>)
 [ -z "$INI_EXTRA" ] || printf '%s\n' "$INI_EXTRA" >> "$1"
 # sQLux loads ROMPORT as ROMDIR/name, so the image needs a path relative to ROMDIR
-[ -z "$ROM" ] || echo "ROMPORT = $(realpath --relative-to="$K/opt/sqlux/roms" "$ROM")" >> "$1"
+[ -z "$ROM" ] || echo "ROMPORT = $(python3 -c 'import os,sys; print(os.path.relpath(*sys.argv[1:]))' "$ROM" "$K/opt/sqlux/roms")" >> "$1"

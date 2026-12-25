@@ -1,6 +1,7 @@
 # Development kit for the Sinclair QL (+ FujiNet, planned): xtc68 (C68 cross compiler: qcc, c68, as68, qld)
 # with the C68 4.24f runtime, GNU as for the 68000 (ROM images; apt: binutils-m68k-linux-gnu) and sQLux
-# (emulator, Minerva 1.98 ROM). The tools live in opt/ (built by tools/setup-linux.sh), GNU as comes from apt.
+# (emulator, Minerva 1.98 ROM). The tools live in opt/ (built by tools/setup-linux.sh or
+# tools/setup-macos.sh), GNU as comes from apt or Homebrew.
 #
 #   make              the samples: build/ql/hello (C + an assembler QDOS call), build/romhello.rom (GNU as)
 #   ROM=file          put a ROM image (16K) into the ROM port at $C000 (run and shot), e.g. ROM=build/romhello.rom
@@ -31,9 +32,14 @@ QCC    := $(DEV)/opt/xtc68/bin/qcc
 SQLUX  ?= $(DEV)/opt/sqlux/sqlux
 # the system ROM (tools/sqlux-ini.sh's SYSROM): its font reads the text of a shot (tools/qltext.py)
 QLROM  := $(DEV)/opt/sqlux/roms/Minerva_1.98a1.bin
-# GNU as + objcopy for the 68000 (Debian/Ubuntu package binutils-m68k-linux-gnu) - from PATH
-M68K_AS      ?= m68k-linux-gnu-as
-M68K_OBJCOPY ?= m68k-linux-gnu-objcopy
+# GNU as + objcopy for the 68000 (Debian/Ubuntu package binutils-m68k-linux-gnu, Homebrew
+# m68k-elf-binutils on macOS) - from PATH
+DARWIN  := $(filter Darwin,$(shell uname -s))
+SETUP   := tools/setup-$(if $(DARWIN),macos,linux).sh
+M68K    := $(if $(DARWIN),m68k-elf,m68k-linux-gnu)
+M68K_PKG := $(if $(DARWIN),brew install m68k-elf-binutils,sudo apt install binutils-m68k-linux-gnu)
+M68K_AS      ?= $(M68K)-as
+M68K_OBJCOPY ?= $(M68K)-objcopy
 export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 
 DIR    ?= $(DEV)/build/ql
@@ -70,7 +76,9 @@ endif
 endif
 ROM    ?=
 export ROM
-SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy
+# macOS: SDL3 (behind sdl2-compat) gives every window OpenGL by default, which the offscreen driver
+# cannot create - SDL_VIDEO_EXTERNAL_CONTEXT=1 turns that default off
+SDL_HEADLESS := SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy$(if $(DARWIN), SDL_VIDEO_EXTERNAL_CONTEXT=1)
 
 .PHONY: all run shot mcp clean check disk new versions
 
@@ -125,15 +133,15 @@ check:
 	tested() { v=$$($$2 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1); [ -n "$$v" ] || return 0; \
 	  if [ "$$v" = "$$3" ]; then printf 'ok        %s %s (the tested version)\n' "$$1" "$$v"; \
 	  else printf 'note      %s %s here, the kit was tested with %s: builds and shots may differ\n' "$$1" "$$v" "$$3"; fi; }; \
-	may '$(QLTOOLS)' 'qltools (make disk)' 'not there: tools/setup-linux.sh qltools'; \
-	need '$(QCC)' 'xtc68 qcc' 'tools/setup-linux.sh xtc68'; \
-	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' 'tools/setup-linux.sh c68'; \
-	cmd '$(M68K_AS)' 'sudo apt install binutils-m68k-linux-gnu (GNU as for the 68000: ROM images)'; \
-	cmd '$(M68K_OBJCOPY)' 'sudo apt install binutils-m68k-linux-gnu'; \
+	may '$(QLTOOLS)' 'qltools (make disk)' 'not there: $(SETUP) qltools'; \
+	need '$(QCC)' 'xtc68 qcc' '$(SETUP) xtc68'; \
+	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' '$(SETUP) c68'; \
+	cmd '$(M68K_AS)' '$(M68K_PKG) (GNU as for the 68000: ROM images)'; \
+	cmd '$(M68K_OBJCOPY)' '$(M68K_PKG)'; \
 	tested 'GNU as (68000)' '$(M68K_AS) --version' '2.46'; \
-	need '$(SQLUX)' 'sQLux' 'tools/setup-linux.sh sqlux'; \
-	need '$(QLROM)' 'Minerva 1.98 ROM (also the font for build/shot.txt)' 'tools/setup-linux.sh sqlux'; \
-	cmd 'python3' 'sudo apt install python3'; \
+	need '$(SQLUX)' 'sQLux' '$(SETUP) sqlux'; \
+	need '$(QLROM)' 'Minerva 1.98 ROM (also the font for build/shot.txt)' '$(SETUP) sqlux'; \
+	cmd 'python3' '$(if $(DARWIN),xcode-select --install,sudo apt install python3)'; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
@@ -167,7 +175,7 @@ IMAGE   ?= $(basename $(PROGRAM)).img
 QLNAME  := $(shell printf '%s' '$(notdir $(PROGRAM))' | tr . _)
 disk:
 	@[ -f '$(PROGRAM)' ] || { echo "make disk: PROGRAM=file is missing or does not exist"; exit 2; }
-	@[ -x '$(QLTOOLS)' ] || { echo "make disk needs qltools: tools/setup-linux.sh qltools"; exit 2; }
+	@[ -x '$(QLTOOLS)' ] || { echo "make disk needs qltools: $(SETUP) qltools"; exit 2; }
 	@mkdir -p '$(dir $(IMAGE))'
 	@if [ '$(suffix $(PROGRAM))' = .img ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
 	  rm -rf build/disk '$(IMAGE)' && mkdir -p build/disk && cp '$(PROGRAM)' 'build/disk/$(QLNAME)' && \

@@ -5,7 +5,7 @@
 > what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
 > fine - thanks for stopping by!
 
-A self-contained toolchain for Linux for Sinclair QL programs, tested in an emulator. Everything is
+A self-contained toolchain for Linux and macOS for Sinclair QL programs, tested in an emulator. Everything is
 built into `opt/` inside this folder. It is one of eight kits for classic
 computers (see [The other kits](#the-other-kits)).
 
@@ -31,6 +31,7 @@ carries a `Co-Authored-By: Claude` line. The tools it builds are other people's 
 
 ```sh
 tools/setup-linux.sh       # checks the apt packages, then builds everything missing into opt/ (~1 min)
+tools/setup-macos.sh       # macOS: Homebrew packages, then the same builds
 make                       # the samples: build/ql/hello (C + a QDOS call in assembler), build/romhello.rom
 make run                   # sQLux in a window; WIN1_ is build/ql
 make shot KEYS='wait 100; type exec_w win1_hello; key RETURN' FRAMES=300   # headless, see below
@@ -63,7 +64,14 @@ Linux needs these packages first (`setup-linux.sh` lists the missing ones and st
 `sudo apt install build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip`
 
 xtc68 builds with meson; the setup script installs its own copy into `src/meson-venv` (pip), so no
-system package is needed for it. macOS is not done yet (sQLux and xtc68 both support it).
+system package is needed for it.
+
+macOS (Apple Silicon, macOS 27, tested 2026-12-26): `tools/setup-macos.sh` installs the Homebrew
+packages itself (cmake, ninja, meson, pkgconf, sdl2, m68k-elf-binutils) and builds the same pinned
+versions. Differences: GNU as is Homebrew's `m68k-elf-as`/`m68k-elf-objcopy` (2.47; the Makefile picks
+them), sQLux links Homebrew's SDL2 through its own CMake config, and `make shot` sets
+`SDL_VIDEO_EXTERNAL_CONTEXT=1` (SDL3 behind sdl2-compat would give the offscreen window OpenGL,
+which it cannot create). Tested: `make`, both `make shot` examples on this page.
 
 The setup applies `tools/patches/xtc68-exit-codes.patch` to xtc68. Without it `qcc` exits with 0
 after a failed compile, assembly or link (it passed `system()`'s wait status to `exit()`, so exit
@@ -87,7 +95,7 @@ QDOS ROM header (`$4AFB0001`, offset of the SuperBASIC procedure list, offset of
 line), so at boot QDOS links its procedure `HELLO`, which prints a line in `#1` through `UT_MTEXT`.
 This is the frame a FujiNet driver ROM would start from. Try it:
 `make shot ROM=build/romhello.rom KEYS='wait 100; type hello; key RETURN' FRAMES=250`.
-GNU as comes from the distribution (`sudo apt install binutils-m68k-linux-gnu`); `make check` names
+GNU as comes from the distribution (`sudo apt install binutils-m68k-linux-gnu`, macOS: `brew install m68k-elf-binutils`); `make check` names
 the tested version (2.46) and prints a note when yours differs. Its syntax is GNU's: registers with `%`
 (`%a0`), comments with `|`, hex as `0x`, `.word`/`.long`/`.ascii`. Up to `v1.0` the kit used vasm, built
 from a GitHub mirror; that mirror was emptied in December 2026 (vasm's author no longer offers its

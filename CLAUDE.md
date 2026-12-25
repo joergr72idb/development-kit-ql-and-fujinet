@@ -4,7 +4,14 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 
 - `tools/setup-linux.sh` builds everything into `opt/` (sources `src/`, logs `build/logs/`), pinned:
   xtc68 `XTC68_REV` (codeberg stronnag), C68 runtime 424frun1.zip, sQLux `SQLUX_REV` (master, 2.0.0-rc4 -
-  the v1.1.2 tag is far behind). Linux only so far (tested 2026-12-05, Ubuntu 26.04 x86_64, gcc 15).
+  the v1.1.2 tag is far behind). Linux tested 2026-12-05 (Ubuntu 26.04 x86_64, gcc 15).
+- macOS (2026-12-26, Apple Silicon, macOS 27): `tools/setup-macos.sh` (Homebrew). qltools is built with
+  `make -C Unix` (on the case-insensitive APFS disk `make unix` finds the folder Unix/ "up to date").
+  sQLux without `-DSDL2_DIR=tools/cmake` (the pkg-config shim drops -L/opt/homebrew/lib, SDL2main not
+  found). Makefile: `DARWIN`, `SETUP`, `M68K` (m68k-elf on macOS), and SDL_HEADLESS adds
+  `SDL_VIDEO_EXTERNAL_CONTEXT=1` on macOS - SDL3's offscreen driver otherwise fails with "Could not
+  initialize OpenGL / GLES library" (SDL3 gives macOS windows OpenGL by default). sqlux-ini.sh uses
+  python3's os.path.relpath (BSD realpath has no --relative-to).
 - xtc68 needs meson: a private copy in `src/meson-venv` (pip). Its meson build needs
   `CFLAGS=-U_FORTIFY_SOURCE` on Debian/Ubuntu. The C68 runtime is installed by xtc68's `sdk-install.sh`
   from the unzipped `INCLUDE_*`/`LIB_*` files into `opt/xtc68/share/qdos`.
