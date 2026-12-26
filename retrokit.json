@@ -29,7 +29,7 @@
   "roms": [],
   "setup": {
     "linux": "tools/setup-linux.sh",
-    "macos": null,
+    "macos": "tools/setup-macos.sh",
     "parts": ["xtc68", "c68", "sqlux"]
   },
   "program": {
