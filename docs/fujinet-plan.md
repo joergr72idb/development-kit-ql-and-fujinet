@@ -1,7 +1,7 @@
 # FujiNet for the Sinclair QL - first plan (draft, 2026-12-05)
 
 Nothing of this exists yet. This is the starting point for planning, written alongside the kit.
-Model: [fujinet-cpc](https://github.com/joergr72idb/fujinet-cpc) (fujiversal board: RP2350 on the
+Model: fujinet-cpc (not public yet; fujiversal board: RP2350 on the
 bus + ESP32-S3 running FujiNet, emulator first, then hardware).
 
 ## Where a FujiNet can connect

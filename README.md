@@ -9,7 +9,8 @@ A self-contained toolchain for Linux and macOS for Sinclair QL programs, tested 
 built into `opt/` inside this folder. It is one of eight kits for classic
 computers (see [The other kits](#the-other-kits)).
 
-**Status:** there is no FujiNet for the QL yet. This kit is the base for planning and prototyping one
+**Status:** there is no FujiNet for the QL yet, only an unofficial experiment that runs in the
+emulator: [fujinet-ql](https://github.com/joergr72idb/fujinet-ql). This kit is the base for planning and prototyping one
 (see [docs/fujinet-plan.md](docs/fujinet-plan.md)); the FujiNet part of the name is the goal, not a
 feature.
 
