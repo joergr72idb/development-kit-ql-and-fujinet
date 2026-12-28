@@ -18,6 +18,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - `qcc` calls `qcpp`/`c68`/`as68`/`qld` from the PATH: put `opt/xtc68/bin` on it (the Makefile exports it).
 - The setup applies `tools/patches/xtc68-exit-codes.patch` (qcc's binary is built from `src/cc/cc.c`, NOT the
   unused `qcc.c`): qcc passes on a failed pass's exit code, qld fails on undefined symbols and writes no program.
+- `tools/patches/xtc68-char-division.patch` (2026-12-28, gen68k.c g_div): char divisors go through a register; before, DIVU/DIVS
+  took a word from the byte's address. sQLux allows word access at odd addresses, so it hides such bugs. Checked with 17 kinds
+  of char division against GCC on the PC, with and without -O; the macOS setup has the patch too, not run there.
 - sQLux CMake: Ubuntu's sdl2-config.cmake fails on the hardened /usr (EXISTS) - `-DSDL2_DIR=tools/cmake`
   (pkg-config shim). The setup re-applies `tools/patches/sqlux-qlshot.patch` after `git checkout -f`;
   check it still applies when bumping `SQLUX_REV`.

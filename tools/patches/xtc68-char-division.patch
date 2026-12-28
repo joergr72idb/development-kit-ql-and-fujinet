@@ -1,0 +1,26 @@
+--- a/src/c68/gen68k.c
++++ b/src/c68/gen68k.c
+@@ -1985,15 +1985,20 @@
+   switch (tp->type) {
+   case bt_char:
+   case bt_schar:
+-    tp = tp_short;
++    tp2 = tp_short;
+     op = op_divs;
+     XTC68_FALLTHROUGH;
+ 
+   case bt_uchar:
+   case bt_charu:
++    /*
++     * The divisor must be in a register (or a constant) before it is extended
++     * to a word, as in g_asdiv. Left in memory, DIVU/DIVS read a word at the
++     * byte's address (an address error when it is odd), and the extension
++     * wrote to that memory (development-kit-ql-and-fujinet patch).
++     */
+     ap1 = g_expr(ep->v.p[0], (FLAGS)(F_DREG | F_VOL));
+-    ap1 = g_extend(ap1, tp, tp2);
+-    ap2 = g_expr(ep->v.p[1], (FLAGS)(F_ALL & ~F_AREG));
++    ap2 = g_expr(ep->v.p[1], (FLAGS)(F_DREG | F_IMMED));
+     ap2 = g_extend(ap2, tp, tp2);
+     validate(ap1);
+     ap1 = g_extend(ap1, tp, tp_long);

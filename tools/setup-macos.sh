@@ -43,6 +43,8 @@ build_xtc68() {
     clone https://codeberg.org/stronnag/xtc68.git xtc68 "$XTC68_REV"
     # kit patch: qcc passes on the exit code of a failed pass, qld fails on undefined symbols
     git -C "$SRC/xtc68" apply "$K/tools/patches/xtc68-exit-codes.patch"
+    # kit patch: / and % by a char in memory read a word there (wrong result; address error on a real QL)
+    git -C "$SRC/xtc68" apply "$K/tools/patches/xtc68-char-division.patch"
     ( cd "$SRC/xtc68" && rm -rf build && meson setup build --prefix="$OPT/xtc68" --strip \
         && ninja -C build install ) >"$LOG/xtc68.log" 2>&1
     ls "$OPT/xtc68/bin/qcc"

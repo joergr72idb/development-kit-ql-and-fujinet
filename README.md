@@ -80,6 +80,13 @@ code 1 arrived as 256 = 0), and `qld` wrote a program with undefined symbols: `m
 `make shot` ran the old program. With it, every failed pass fails the build, and a failed link
 leaves no program file. After pulling this change run `tools/setup-linux.sh xtc68` once.
 
+A second patch, `tools/patches/xtc68-char-division.patch` (2026-12-28), fixes C68 itself: `/` and `%` by an
+`unsigned char` or `signed char` in memory (a parameter, global, struct member or `*pointer`) read a
+whole word there and could overwrite the byte beside it. The result was wrong, and at an odd address a real
+QL's 68008 raises an address error, which sQLux does not. With the patch the divisor goes through a
+register. Existing kits: run `tools/setup-linux.sh xtc68` (or `tools/setup-macos.sh xtc68`) and rebuild your programs.
+With an unpatched C68, make the divisor an `unsigned int`.
+
 `make run` options: `ROM=build/romhello.rom` puts a 16K image into the ROM port at $C000, `DIR=path` maps another folder as `WIN1_`, `BOOT='basic line'` runs a SuperBASIC
 line at start, `SPEED=0` runs unlimited instead of a 7.5 MHz QL, `SER2=/dev/pts/N` connects QL `ser2`
 to a host serial device or pty, `SOUND=1` turns sound on.
@@ -294,8 +301,8 @@ hardware fact, and to name book and page; without the folder it says so instead 
 ## Licence
 
 The kit's own files (scripts, samples, Makefile, MCP server, disassembler): MIT, see
-[LICENSE](LICENSE). Each part it builds keeps its own licence (`tools/patches/xtc68-exit-codes.patch`
-is offered under xtc68's). `tools/patches/sqlux-qlshot.patch`,
+[LICENSE](LICENSE). Each part it builds keeps its own licence (the `tools/patches/xtc68-*.patch`
+files are offered under xtc68's). `tools/patches/sqlux-qlshot.patch`,
 `tools/qlshot.c` and `tools/qlmcp.c` are built into sQLux and are offered under sQLux's licence as
 well (its `COPYRIGHT`, which covers enhancements to the emulator and allows no further
 restrictions).
