@@ -32,7 +32,7 @@ all: $(PROG)
 
 $(PROG): $(CORE) platform.c $(HDRS)
 	mkdir -p build/ql
-	$(QCC) -O -I. -I../../core -o $@ $(CORE) platform.c
+	$(QCC) -O -ms -I. -I../../core -o $@ $(CORE) platform.c
 
 run: $(PROG)
 	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)

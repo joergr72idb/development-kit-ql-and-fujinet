@@ -71,7 +71,7 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 - FujiNet plan: docs/fujinet-plan.md (ROM port is the main candidate, SER2 for driver logic first).
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
-- `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own.
+- `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own. Its Makefile links with `-ms` (2026-12-28): qld's map `build/ql/NAME.MAP` for the workbench's inspector; the program is unchanged.
 
 ## Reference library (local, never in git)
 

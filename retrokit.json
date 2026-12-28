@@ -69,6 +69,7 @@
     "needs": [],
     "after": null
   },
-  "mcp": { "name": "ql", "transport": "stdio", "command": "python3 tools/ql_mcp.py", "started_by": "make mcp" },
+  "mcp": { "name": "ql", "transport": "stdio", "command": "python3 tools/ql_mcp.py", "started_by": "make mcp",
+             "type": "EXEC_W win1_{file}" },
   "ports": {}
 }

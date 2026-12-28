@@ -220,6 +220,10 @@ The program is `build/ql/NAME`, in a 480 x 250 console window (80 x 25 character
 (cursor keys 192-216, CTRL + left = delete, ENTER = 10) were checked in sQLux, which runs the QL's own
 ROM.
 
+`make` also writes qld's map, `build/ql/NAME.MAP`: the functions and global variables (in capitals, no
+static ones). The Retro Workbench's inspector reads it, and `start_program` and `load_symbols` of `make
+mcp` find it by themselves.
+
 ## Disk images: `make disk`
 
 ```sh
