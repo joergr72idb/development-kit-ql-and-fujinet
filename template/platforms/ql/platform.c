@@ -56,6 +56,7 @@ unsigned char rp_init(void)
     start_clock();
     con = (chanid_t)fgetchid(stdout);
     sd_curs(con, -1);                   /* no cursor */
+    sd_setsz(con, -1, 1, 0);            /* characters 8 pixels apart, not 6: a byte of the screen memory */
     sd_clear(con, -1);
     return RP_OK | RP_NO_NETWORK;       /* no network calls in this start; the n1_ driver adds them */
 }
@@ -107,9 +108,43 @@ unsigned char rp_wait_key(void)
     return key_code((unsigned char)c);
 }
 
+/* Own characters go straight into the screen memory (QDOS's fonts are only 5 pixels wide). Mode 4: 128
+   bytes a line from $20000, for 8 pixels a byte with the green and one with the red bits. */
+static const unsigned char *shapes[128];
+static unsigned char ink = 7;
+
+void rp_shape(char code, const unsigned char *bits)
+{
+    shapes[code & 0x7F] = bits;
+}
+
+static void draw_shape(unsigned char row, unsigned char col, const unsigned char *bits)
+{
+    static const unsigned char from[10] = { 0, 1, 2, 3, 3, 4, 4, 5, 6, 7 };     /* a row has 10 lines */
+    unsigned char *p = (unsigned char *)0x20000 + (long)(_condetails.y_origin + row * 10) * 128
+                       + (_condetails.x_origin / 8 + col) * 2;
+    unsigned char y, b;
+
+    for (y = 0; y < 10; ++y) {
+        b = bits ? bits[from[y]] : 0;
+        p[0] = ink & 4 ? b : 0;
+        p[1] = ink & 2 ? b : 0;
+        p += 128;
+    }
+}
+
+void rp_colour(unsigned char c)         /* mode 4 has black, red (2), green (4) and white (7) */
+{
+    static const char inks[6] = { 7, 2, 4, 7, 4, 2 };
+
+    ink = inks[c];
+    sd_setin(con, -1, ink);
+}
+
 void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width)
 {
     char line[RP_COLS];
+    const char *t;
     QLRECT_t r;
     unsigned char i;
 
@@ -117,12 +152,62 @@ void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char 
         return;
     if (width > RP_COLS - col)
         width = RP_COLS - col;
+    for (t = s; *t == ' '; ++t)
+        ;
+    if (!*t || shapes[*t & 0x7F]) {     /* only blanks, or own characters */
+        for (; width; --width, ++col) {
+            draw_shape(row, col, *s ? shapes[*s & 0x7F] : 0);
+            if (*s)
+                ++s;
+        }
+        return;
+    }
     for (i = 0; i < width; ++i)
         line[i] = *s ? *s++ : ' ';
     sd_chenq(con, -1, &r);              /* where the cursor is, in characters */
     sd_pos(con, -1, col, row);
     io_sstrg(con, -1, line, width);     /* QDOS scrolls only before the next character */
     sd_pos(con, -1, r.q_x, r.q_y);
+}
+
+/* The QL's second processor (IPC) makes the sound: command 10, 8 parameter bytes (all 8 bits of each:
+   $AAAA), no reply (QL Technical Guide p.86). Pitch n is 11458 / (n + 9.6) Hz. */
+void rp_tone(unsigned char note)
+{
+    static const unsigned char pitches[RP_TONE_HIGH - RP_TONE_LOW + 1] = {
+        166, 156, 146, 138, 129, 122, 114, 107, 101, 95, 89, 83,
+        78, 73, 68, 64, 60, 56, 52, 49, 46, 42, 40, 37,
+        34, 32, 29, 27, 25, 23, 21, 20, 18, 16, 15, 14,
+        12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 3, 2,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    static short command[8];            /* at an even address */
+    static unsigned char playing;
+    unsigned char *c = (unsigned char *)command;
+
+    if (note == playing)
+        return;
+    playing = note;
+    memset(c, 0, 16);
+    if (!note) {
+        c[0] = 11;                      /* stop the sound; no parameters */
+        c[6] = 1;                       /* no reply */
+    } else {
+        c[0] = 10;
+        c[1] = 8;
+        c[4] = c[5] = 0xAA;
+        if (note == RP_NOISE) {
+            c[6] = 10;                  /* between these two pitches */
+            c[7] = 120;
+            c[8] = 20;                  /* a new one every 0.9 ms */
+            c[12] = 0x7F;               /* step 7, wrap for ever */
+            c[13] = 0xFF;               /* random steps, fuzzy */
+        } else
+            c[6] = c[7] = pitches[note - RP_TONE_LOW];
+        c[10] = 0xFF;                   /* at most 32767 / 22917 s, should nobody stop it */
+        c[11] = 0x7F;
+        c[14] = 1;                      /* no reply */
+    }
+    mt_ipcom(c);
 }
 
 unsigned int rp_clock(void)

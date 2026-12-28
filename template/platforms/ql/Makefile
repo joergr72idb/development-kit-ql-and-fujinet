@@ -35,7 +35,7 @@ $(PROG): $(CORE) platform.c $(HDRS)
 	$(QCC) -O -ms -I. -I../../core -o $@ $(CORE) platform.c
 
 run: $(PROG)
-	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
+	SOUND=4 $(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
 
 shot: $(PROG)
 	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/$(PROG) SHOT_MS=$(SHOT_MS) KEYS='$(KEYS)'

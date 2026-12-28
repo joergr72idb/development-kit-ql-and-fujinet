@@ -99,7 +99,7 @@ SIZES = [(1, 1), (2, 1), (1, 2), (2, 2)]    # pixel width and height: CSIZE 0/1,
 
 
 def find_chars(w, h, rows, lo, blk):
-    """Every (y, x, character, width) where a character of the font is drawn."""
+    """Every (y, x, character, width, ink pixels) where a character of the font is drawn."""
     colours = {p for row in rows for p in row}
     masks = {}                                      # colour -> per row: bit x = pixel x is not it
     for c in colours:
@@ -125,29 +125,30 @@ def find_chars(w, h, rows, lo, blk):
                     shape = shape << cw | (m[r] >> x) & rowmask
                 c = table.get(shape)
                 if c:
-                    found.append((y, x, c, cw))
+                    found.append((y, x, c, cw, bin(shape).count("1")))
                     taken.add((x, y))
     return found
 
 
 def lines_of(found):
     by_row = {}
-    for y, x, c, width in found:
-        by_row.setdefault(y, []).append((x, c, width))
+    for y, x, c, width, ink in found:
+        by_row.setdefault(y, []).append((x, c, width, ink))
     out = []
     for y in sorted(by_row):
-        chars, x_end = [], -1
-        for x, c, width in sorted(by_row[y]):
-            if x >= x_end:                          # not inside the previous character
-                chars.append((x, c, width))
-                x_end = x + width
+        chars = []
+        for char in sorted(by_row[y]):
+            if not chars or char[0] >= chars[-1][0] + chars[-1][2]:
+                chars.append(char)
+            elif char[3] > chars[-1][3]:            # with CSIZE 1's wide gaps the left part of a D
+                chars[-1] = char                    # is also a "[" one pixel earlier: more ink wins
         # the line's pitch: the most common distance between neighbours (6 or 8 for CSIZE 0 or 1,
         # doubled for 2/3), else the character width
         steps = [b[0] - a[0] for a, b in zip(chars, chars[1:]) if b[0] - a[0] <= 2 * a[2] + 4]
-        pitch = max(set(steps), key=steps.count) if steps else chars[0][2]
+        pitch = max(sorted(set(steps)), key=steps.count) if steps else chars[0][2]
         text, last = " " * round(chars[0][0] / 6), chars[0][0]      # the indent in CSIZE 0 columns
         text += chars[0][1]
-        for x, c, _ in chars[1:]:
+        for x, c, _, _ in chars[1:]:
             text += " " * max(0, round((x - last) / pitch) - 1) + c
             last = x
         if len(chars) == 1 and not chars[0][1].isalnum():
