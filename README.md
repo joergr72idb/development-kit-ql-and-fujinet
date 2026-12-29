@@ -220,6 +220,12 @@ writes a small C project that builds, runs and shoots at once:
 - `my-game/platforms/ql/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
   `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
 
+**The network** is there when a C file in `core/` says `#include "rp_net.h"`: `rp_net_get(host, path, answer, size)` fetches a
+text from a web server; `rp_net_open`, `rp_net_send`, `rp_net_read` and `rp_net_close` are one TCP connection for a protocol
+of your own. The same calls work on all nine machines; the rules are in `core/rp_net.h`. Without that line the
+program stays as small as before. Here it uses [fujinet-ql](https://github.com/joergr72idb/fujinet-ql), cloned next to the project or into its `devkits/`, with `lib/fujinet/`: in the emulator.
+Plain HTTP only. The network code is GPL-3, so a program that you pass on with it has to be GPL-3 too.
+
 `core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
 `development-kit-zx-spectrum-and-spectranet`) and `platforms/zx-spectrum/` joins the project around the same core; files
 already in `core/` are kept (only a `retro_platform.h` from an older kit that you did not change is
@@ -303,7 +309,7 @@ hardware fact, and to name book and page; without the folder it says so instead 
 
 ## Licence
 
-The kit's own files (scripts, samples, Makefile, MCP server, disassembler): MIT, see
+`lib/fujinet/` (the network code for programs): GPL-3.0. The kit's other files (scripts, samples, Makefile, MCP server, disassembler): MIT, see
 [LICENSE](LICENSE). Each part it builds keeps its own licence (the `tools/patches/xtc68-*.patch`
 files are offered under xtc68's). `tools/patches/sqlux-qlshot.patch`,
 `tools/qlshot.c` and `tools/qlmcp.c` are built into sQLux and are offered under sQLux's licence as

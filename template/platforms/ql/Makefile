@@ -22,27 +22,65 @@ export PATH := $(DEV)/opt/xtc68/bin:$(PATH)
 SHOT_MS ?= 20000
 KEYS    ?=
 
+# the network, when a C file in core/ includes rp_net.h
+include ../../core/rp_net.mk
+ifneq ($(NETWORK),)
+# (a copy: qcc cuts long paths off)
+NET     := build/net_fujinet.c
+FNQL    ?= $(firstword $(wildcard $(TOP)/devkits/fujinet-ql $(abspath $(TOP)/../fujinet-ql)))
+ifeq ($(FNQL),)
+$(error rp_net.h needs fujinet-ql in $(TOP)/devkits/ or next to $(TOP): git clone https://github.com/joergr72idb/fujinet-ql)
+endif
+NETINC  := -I$(DEV)/lib/fujinet -DRP_NET
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/network
 PROG    := build/ql/$(NAME)
 
 .PHONY: all run shot disk program clean
 .DELETE_ON_ERROR:
 all: $(PROG)
 
-$(PROG): $(CORE) platform.c $(HDRS)
-	mkdir -p build/ql
-	$(QCC) -O -ms -I. -I../../core -o $@ $(CORE) platform.c
+build/net_fujinet.c: $(DEV)/lib/fujinet/network.c
+	cp $< $@
 
+$(PROG): $(CORE) platform.c $(HDRS) $(NET)
+	mkdir -p build/ql
+	$(QCC) -O -ms -I. -I../../core $(NETINC) -o $@ $(CORE) platform.c $(NET)
+
+ifneq ($(NETWORK),)
+# with the network: fujinet-ql's driver, FujiNet-PC on the QL's second serial port
+FRAMES  ?= $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
+netdisk: $(PROG)
+	$(MAKE) -s -C $(FNQL) ql
+	cp $(FNQL)/build/ql/fndrv_bin $(FNQL)/build/ql/fnsrv $(FNQL)/build/ql/fnsrvp build/ql/
+.PHONY: netdisk
+
+run: netdisk
+	SOUND=4 RUN=1 TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql $(FNQL)/tools/test.sh
+
+shot: netdisk
+	TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql FRAMES=$(FRAMES) QUEST_KEYS='$(KEYS)' $(FNQL)/tools/test.sh
+	cp $(FNQL)/build/shot.png $(DEV)/build/shot.txt build/
+else
 run: $(PROG)
 	SOUND=4 $(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
 
 shot: $(PROG)
 	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/$(PROG) SHOT_MS=$(SHOT_MS) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
+endif
 
+ifneq ($(NETWORK),)
+# with the network: fujinet-ql's driver and its job are on the disk too, BOOT starts all of it
+disk: netdisk
+	printf '10 a=RESPR(2048):LBYTES flp1_fndrv_bin,a:CALL a\n20 EXEC flp1_fnsrv\n30 PAUSE 100\n40 EXEC_W flp1_$(NAME)\n' > build/ql/BOOT
+	$(DEV)/opt/qltools/qltools $(CURDIR)/$(NAME).img -fdd $(NAME) > /dev/null
+	cd build/ql && $(DEV)/opt/qltools/qltools $(CURDIR)/$(NAME).img -W BOOT fndrv_bin fnsrv $(NAME) > /dev/null
+else
 disk: $(PROG)
 	$(MAKE) -C $(DEV) disk PROGRAM=$(CURDIR)/$(PROG) IMAGE=$(CURDIR)/$(NAME).img
+endif
 
 program:
 	@echo $(CURDIR)/$(PROG)

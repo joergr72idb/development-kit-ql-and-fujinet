@@ -79,6 +79,9 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   `rp_shape`, `rp_tone`. Test: the workbench's `platform/test/show.c` (and `layer.c`) as core/main.c. 8 pixels a character (60 columns).
   qltext.py: with that pitch the left part of a D is also a "[": the match with more ink wins.
 
+- `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
+- Template with network: qcc cuts long paths off, so the Makefile copies `lib/fujinet/network.c` to build/net_fujinet.c (not build/network.c: make would build build/network from it). network_open waits while the unit is in use: fndrv's job finishes a close a moment later.
+
 ## Reference library (local, never in git)
 
 - Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
