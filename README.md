@@ -165,7 +165,7 @@ once whether to use it). `make mcp` has to be running before the agent uses the 
 |---|---|
 | `screenshot`, `type_text`, `press_key`, `run_frames`, `reset`, `quit` | the QL as a user sees it; keys as in `make shot` (US layout, `CTRL+SPACE`, `ALT+RETURN`, F1-F5), 4 frames a key; `run_frames` 50 = 1 s of QL time |
 | `registers`, `set_register`, `read_memory`, `write_memory`, `disassemble` | addresses as `$28000`, `0x28000`, a register (`a6`) or a symbol, with offsets (`a6+$68`, `_MAIN+4`); the I/O area $18000-$1BFFF is not read (side effects) |
-| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | breakpoints (stop before the instruction) and watches (stop after an instruction changed a byte/word/long, with its address); `step` into or over (`bsr`/`jsr`/`trap`/`dbcc` as one) |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | breakpoints (stop before the instruction) and watches (stop after an instruction changed a byte/word/long, with its address; `watch` = an address with `size`, or `write:ADDR` as in the other kits, 4 bytes without a `size`); `step` into or over (`bsr`/`jsr`/`trap`/`dbcc` as one) |
 | `jobs`, `start_program`, `load_symbols` | the QDOS job table (name, code, saved PC); `start_program` types `EXEC_W win1_NAME`, stops as soon as QDOS has created the job, loads `NAME.MAP` for the job's address and stops at `_MAIN` |
 
 Symbols: link with `qcc -ms` (the kit's samples do): qld writes `NAME.MAP` next to the program with

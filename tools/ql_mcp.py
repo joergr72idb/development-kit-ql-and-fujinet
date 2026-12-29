@@ -289,7 +289,8 @@ class Session:
         return "running"
 
     def t_pause(self):
-        self.q("pause")
+        if not self.stopped():      # a pause asked for while it stands still would stop the next continue
+            self.q("pause")
         return self.report()
 
     def t_step(self, count=1, over=False):
@@ -361,17 +362,27 @@ class Session:
         a = self.addr(addr) if addr is not None else self.regs_d()["pc"]
         return "\n".join(self.disasm(a, int(count)))
 
-    def t_breakpoint(self, action="list", addr=None, watch=None, size=1):
+    def watched(self, watch, size):
+        """Where to watch and how many bytes. "write:ADDR" is the form of the kits' other servers: without a size
+        it takes 4 bytes (an int of C68; its low byte, which changes most, is the last one), at an odd address 1."""
+        m = re.match(r"\s*(read|write|access)\s*:(.*)$", str(watch), re.I | re.S)
+        if m and m[1].lower() != "write":
+            raise Error(f"{m[1].lower()}: the QL stops only when a value in memory changes, not when it is read: use write:{m[2].strip()}")
+        a = self.addr(m[2] if m else watch)
+        return a, int(size) if size is not None else 4 if m and a % 2 == 0 else 1
+
+    def t_breakpoint(self, action="list", addr=None, watch=None, size=None):
         if action == "add":
             if watch is not None:
-                self.q(f"watch add {self.addr(watch):x} {int(size)}")
+                a, n = self.watched(watch, size)
+                self.q(f"watch add {a:x} {n}")
             elif addr is not None:
                 self.q(f"bp add {self.addr(addr):x}")
             else:
                 raise Error("add: addr (breakpoint) or watch (stop when the memory changes; size 1/2/4)")
         elif action in ("del", "delete", "remove"):
             if watch is not None:
-                self.q(f"watch del {self.addr(watch):x}")
+                self.q(f"watch del {self.watched(watch, size)[0]:x}")
             elif addr is not None:
                 self.q(f"bp del {self.addr(addr):x}")
             else:
@@ -534,8 +545,10 @@ TOOLS = [
     ("disassemble", "Disassemble 68000 code (default: at the PC), with symbol names.",
      {"addr": ADDR, "count": {"type": "integer"}}),
     ("breakpoint", "Breakpoints and watches: add/del with addr (stop before the instruction there) or with watch "
-                   "(stop after an instruction changed the byte/word/long there; size 1/2/4); clear; list.",
-     {"action": {"type": "string", "enum": ["add", "del", "clear", "list"]}, "addr": ADDR, "watch": ADDR,
+                   "(stop after an instruction changed the byte/word/long there; size 1/2/4, default 1), "
+                   "also written write:ADDR (default size 4, at an odd address 1); clear; list.",
+     {"action": {"type": "string", "enum": ["add", "del", "clear", "list"]}, "addr": ADDR,
+      "watch": {"type": "string", "description": "an address as in addr, or write:ADDR"},
       "size": {"type": "integer"}}),
     ("jobs", "The QDOS jobs: name, where their code is, their saved PC, priority.", {}),
     ("load_symbols", "Load qld's map with symbols (link with qcc -ms: NAME.MAP) for a running program. "

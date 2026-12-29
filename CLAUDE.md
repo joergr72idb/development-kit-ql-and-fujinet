@@ -64,6 +64,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   each pass (also while the 68008 is in STOP: a pause is served there) and waits in it while stopped.
   Keys go through qlshot's player (qlshot_keys), screenshots through its PNG writer. A disconnect clears
   breakpoints/watches and resumes. The breakpoint at the current pc is passed once after cont/step.
+- `breakpoint` watch `write:ADDR` (2026-12-29) = the form of the Atari XL and C64 kits, for the workbench's inspector. Without a size 4 bytes at even
+  addresses (C68's int is big-endian: one byte at its address misses 3 -> 2), so a neighbour of a char stops it too; a plain address keeps 1. `read:` is refused.
 - Musashi's disassembler (downloaded and compiled) was refused by Claude Code's auto mode as running fresh
   third-party code: tools/m68kdis.py is the kit's own (checked: vasm -> m68kdis -> vasm, identical bytes).
 - qld map: `qcc -ms` -> qld `-MS` (qcc's `-m` options go to qld) writes NAME.MAP next to the program, symbols
