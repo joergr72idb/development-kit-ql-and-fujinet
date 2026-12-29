@@ -47,6 +47,8 @@ build/net_fujinet.c: $(DEV)/lib/fujinet/network.c
 $(PROG): $(CORE) platform.c $(HDRS) $(NET)
 	mkdir -p build/ql
 	$(QCC) -O -ms -I. -I../../core $(NETINC) -o $@ $(CORE) platform.c $(NET)
+	# which C line is where, for the Retro Workbench's inspector; the program is the same without it
+	@python3 -I $(DEV)/tools/clines.py c68 build/$(NAME).lines $(QCC) $@.MAP "-O -I. -I../../core $(NETINC)" $(CORE) platform.c $(NET) || true
 
 ifneq ($(NETWORK),)
 # with the network: fujinet-ql's driver, FujiNet-PC on the QL's second serial port

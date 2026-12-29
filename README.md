@@ -240,6 +240,10 @@ ROM.
 static ones). The Retro Workbench's inspector reads it, and `start_program` and `load_symbols` of `make
 mcp` find it by themselves.
 
+`build/NAME.lines` (since 2026-12-29) says which C line every address of the program belongs to: the Retro Workbench's
+inspector shows the line and takes `main.c:24` as a breakpoint. `tools/clines.py` writes it at every build, from C68's `-g`; the program is compiled and linked once more for it;
+the program itself is the same without it.
+
 ## Disk images: `make disk`
 
 ```sh
