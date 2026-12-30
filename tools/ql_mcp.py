@@ -19,11 +19,13 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from m68kdis import dis  # noqa: E402
+import ql_chips  # noqa: E402  (what QDOS's copies of the chips' registers mean)
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(KIT, "build", "mcp")
 SOCK = os.path.join(DIR, "ql.sock")
 PROTO = "2025-06-18"
+FLAGS = {"C": 0, "V": 1, "Z": 2, "N": 3, "X": 4}
 REGS = [f"d{i}" for i in range(8)] + [f"a{i}" for i in range(8)] + ["usp", "ssp", "sr", "pc"]
 # QDOS system variables (offsets from SV_BASE, $28000 on a QL; MT.INF gives it)
 SV_JBBAS, SV_JBTOP = 0x68, 0x6C
@@ -190,6 +192,10 @@ class Session:
         st = st or self.status_d()
         r = {"state": st["state"], "reason": st["reason"], "pc": f"${int(st['pc'], 16):06X}",
              "frames": int(st["frames"])}
+        m = re.search(r"\bwatch\b.*?\$?([0-9a-fA-F]{5,8})", st["reason"])
+        v = m and ql_chips.VARS.get(int(m[1], 16) - self.sysvars())
+        if v:
+            r["watch"] = f"{v[0]} (${int(m[1], 16):06X}) has changed"
         if st["cpu"] != "runs":
             r["cpu"] = st["cpu"]
         if st["state"] == "stopped":
@@ -332,8 +338,17 @@ class Session:
 
     def t_set_register(self, name, value):
         n = name.lower()
+        if name.upper() in FLAGS:
+            v, bit = self.addr(value), 1 << FLAGS[name.upper()]
+            if v not in (0, 1):
+                raise Error(f"{name} is a flag: 0 or 1")
+            sr = self.regs_d()["sr"]
+            self.q(f"setreg sr {sr | bit if v else sr & ~bit:x}")
+            return self.t_registers()
         if n not in REGS:
-            raise Error(f"registers: {', '.join(REGS)}")
+            raise Error(f"registers: {', '.join(REGS)}, flags: {' '.join(FLAGS)}")
+        if n == "pc" and self.addr(value) & 1:
+            raise Error("pc: an even address, please")
         self.q(f"setreg {n} {self.addr(value):x}")
         return self.t_registers()
 
@@ -358,6 +373,10 @@ class Session:
         n = self.q(f"poke {a:x} {h}")[0]
         return f"{n} at ${a:06X}"
 
+    def t_chips(self):
+        b = self.sysvars()
+        return json.dumps({"state": self.status_d()["state"], "chips": ql_chips.chips(b, self.mem(b, 0xB0))})
+
     def t_disassemble(self, addr=None, count=16):
         a = self.addr(addr) if addr is not None else self.regs_d()["pc"]
         return "\n".join(self.disasm(a, int(count)))
@@ -368,7 +387,16 @@ class Session:
         m = re.match(r"\s*(read|write|access)\s*:(.*)$", str(watch), re.I | re.S)
         if m and m[1].lower() != "write":
             raise Error(f"{m[1].lower()}: the QL stops only when a value in memory changes, not when it is read: use write:{m[2].strip()}")
-        a = self.addr(m[2] if m else watch)
+        two = re.fullmatch(r"(.+)-(\$[0-9a-fA-F]+)", m[2].strip()) if m else None      # $2808C-$2808D: a value of two bytes
+        a = self.addr(two[1] if two else m[2] if m else watch)
+        if two:
+            n = self.addr(two[2]) - a + 1
+            if n not in (1, 2, 4):
+                raise Error("watch: a range of 1, 2 or 4 bytes, its first address first")
+            return a, n
+        known = ql_chips.VARS.get(a - self.sysvars())
+        if m and size is None and known:
+            return a, known[1]
         return a, int(size) if size is not None else 4 if m and a % 2 == 0 else 1
 
     def t_breakpoint(self, action="list", addr=None, watch=None, size=None):
@@ -536,8 +564,10 @@ TOOLS = [
     ("step", "Execute instructions while stopped (over: a bsr/jsr/trap/dbcc runs to the next instruction).",
      {"count": {"type": "integer"}, "over": {"type": "boolean"}}),
     ("registers", "The 68008 registers and the next instruction.", {}),
-    ("set_register", "Set d0-d7, a0-a7, usp, ssp, sr or pc (while stopped).",
-     {"name": {"type": "string"}, "value": ADDR}, ["name", "value"]),
+    ("chips", "What QDOS has written into the ZX8301 and ZX8302, with its meaning (JSON): picture, interrupts, network, keyboard, "
+              "from its system variables. The chips themselves are not read; the serial speed and the sound are sQLux's own.", {}),
+    ("set_register", "Set d0-d7, a0-a7, usp, ssp, sr, pc or a flag C V Z N X (while stopped).",
+     {"name": {"type": "string", "enum": [*REGS, *FLAGS]}, "value": ADDR}, ["name", "value"]),
     ("read_memory", "A hex dump (the I/O area $18000-$1BFFF is not read).",
      {"addr": ADDR, "length": {"type": "integer", "description": "bytes (64)"}}, ["addr"]),
     ("write_memory", "Write bytes into RAM (or ROM).",
@@ -548,7 +578,7 @@ TOOLS = [
                    "(stop after an instruction changed the byte/word/long there; size 1/2/4, default 1), "
                    "also written write:ADDR (default size 4, at an odd address 1); clear; list.",
      {"action": {"type": "string", "enum": ["add", "del", "clear", "list"]}, "addr": ADDR,
-      "watch": {"type": "string", "description": "an address as in addr, or write:ADDR"},
+      "watch": {"type": "string", "description": "an address as in addr, or write:ADDR, write:FIRST-LAST (1, 2 or 4 bytes)"},
       "size": {"type": "integer"}}),
     ("jobs", "The QDOS jobs: name, where their code is, their saved PC, priority.", {}),
     ("load_symbols", "Load qld's map with symbols (link with qcc -ms: NAME.MAP) for a running program. "

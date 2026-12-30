@@ -68,6 +68,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   more turn while stopped, an interrupt got in and the pc moved (88 of 351 pauses with a busy PC, 0 of 275 since). Load: one busy loop per core.
 - `breakpoint` watch `write:ADDR` (2026-12-29) = the form of the Atari XL and C64 kits, for the workbench's inspector. Without a size 4 bytes at even
   addresses (C68's int is big-endian: one byte at its address misses 3 -> 2), so a neighbour of a char stops it too; a plain address keeps 1. `read:` is refused.
+- `chips` (2026-12-30): tools/ql_chips.py, from QDOS's system variables; sQLux unchanged. SV_TMODE and SV_SOUND never change: sQLux takes the MT.BAUD and
+  MT.IPCOM traps itself (QLtraps.c). `write:` watches take these variables' own size. `set_register` takes C V Z N X. Test: `RWB_INSPECT=chips_ql tools/itest.sh`.
 - Musashi's disassembler (downloaded and compiled) was refused by Claude Code's auto mode as running fresh
   third-party code: tools/m68kdis.py is the kit's own (checked: vasm -> m68kdis -> vasm, identical bytes).
 - qld map: `qcc -ms` -> qld `-MS` (qcc's `-m` options go to qld) writes NAME.MAP next to the program, symbols
