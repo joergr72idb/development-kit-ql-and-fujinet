@@ -64,6 +64,8 @@ Toolchain only - real programs live in their own project folders and point `DEV`
   each pass (also while the 68008 is in STOP: a pause is served there) and waits in it while stopped.
   Keys go through qlshot's player (qlshot_keys), screenshots through its PNG writer. A disconnect clears
   breakpoints/watches and resumes. The breakpoint at the current pc is passed once after cont/step.
+  `qlmcp_poll` leaves its loop only when the QL runs again (2026-12-30): until v1.10 a command that came at the wrong moment let QLRun take one
+  more turn while stopped, an interrupt got in and the pc moved (88 of 351 pauses with a busy PC, 0 of 275 since). Load: one busy loop per core.
 - `breakpoint` watch `write:ADDR` (2026-12-29) = the form of the Atari XL and C64 kits, for the workbench's inspector. Without a size 4 bytes at even
   addresses (C68's int is big-endian: one byte at its address misses 3 -> 2), so a neighbour of a char stops it too; a plain address keeps 1. `read:` is refused.
 - Musashi's disassembler (downloaded and compiled) was refused by Claude Code's auto mode as running fresh

@@ -385,7 +385,9 @@ void qlmcp_poll(void)
 		SDL_CondBroadcast(cv);
 		SDL_UnlockMutex(mx);
 	}
-	while (halted && !cmd_pending) {
+	/* only a command that lets the QL run ends this loop: one more turn of QLRun while stopped would let an
+	 * interrupt in, and the pc would move */
+	while (halted) {
 		SDL_LockMutex(mx);
 		if (halted && !cmd_pending)
 			SDL_CondWaitTimeout(cv, mx, 100);
