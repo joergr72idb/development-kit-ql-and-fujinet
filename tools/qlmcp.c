@@ -25,6 +25,8 @@
  *   keys SCRIPT               keys as in make shot's KEYS (type TEXT; key NAME; wait N), played by qlshot
  *   keysbusy                  1 while keys are still being typed
  *   shot PATH                 the screen as PNG
+ *   save PATH                 the whole QL into a file (only while stopped)
+ *   load PATH                 back to it (only while stopped); breakpoints and watches stay
  *   reset                     reset the QL (and run on)
  *   quit                      end sQLux
  * Addresses and values are hex (with or without $ or 0x).
@@ -45,6 +47,10 @@
 
 #include "QL68000.h"
 #include "memaccess.h"
+#include "QL_screen.h"
+#include "QFilesPriv.h"
+#include "emudisk.h"
+#include "driver.h"
 
 extern uint32_t mem_limit;              /* memaccess.c */
 extern uint64_t ql_total_instructions;  /* iexl_general.c */
@@ -53,6 +59,15 @@ int qlshot_png(const char *name);        /* qlshot.c */
 void qlshot_keys(const char *script);
 int qlshot_keys_busy(void);
 int qlshot_frames(void);
+void ql_ipc_state(int32_t *s, int set);                         /* general.c, the kit's patch */
+void ql_frame_state(int64_t *elapsed, int32_t *sync, int set);  /* unixstuff.c, the kit's patch */
+void ql_hw_reset(void);
+void ql_update_ipl(void);
+void KillSound(void);
+extern int display_mode;
+extern volatile bool is_display_blank;
+extern struct DRV Drivers[];
+void CloseAllMdvFiles(short drive, int filesys);
 
 volatile int qlmcp_armed;               /* read by ExecuteLoop before each instruction */
 
@@ -146,6 +161,222 @@ static void state(void)
 	say("frames %d\n", qlshot_frames());
 	say("instructions %llu\n", (unsigned long long)ql_total_instructions);
 	say("cpu %s\n", stopped ? "STOP (waits for an interrupt)" : "runs");
+}
+
+/* freeze and restore: a head of lines "NAME HEX", then the memory from 0 to RAMTOP. Everything that belongs to the QL is in there;
+ * what sQLux holds for it (open files, the serial line) is not.
+ *
+ * sQLux keeps addresses of its own in the channel blocks of the files and of its devices (SER, PAR ...). They are good only in the
+ * same sQLux while the channel is open, so a state comes back only when its channels are open now too. Files that were opened after
+ * the freeze are closed. */
+#define FILE_ID 0x28b07ae4	/* QL_files.c: MDV_ID */
+#define CHANNELS 64
+struct chan { uint32_t at, id; void *host; };
+
+/* the files and the devices of sQLux that are open in this memory; QDOS's channel table: Technical Guide p.166 */
+static int channels(uint8_t *m, struct chan *c)
+{
+	int n = 0;
+	uint32_t base = RL(m + ql_sysvars + 0x78), top = RL(m + ql_sysvars + 0x7c);
+	if (base < 0x20000 || top < base || top > (uint32_t)RTOP - 4 || top - base > 4096)
+		return 0;
+	for (uint32_t p = base; p < top && n < CHANNELS; p += 4) {
+		uint32_t a = RL(m + p);
+		if ((a & 1) || a < 0x20000 || a > (uint32_t)RTOP - 256)
+			continue;
+		uint8_t *f = m + a + 0x1e;	/* QL_files.c: MacFile() */
+		if ((uint32_t)GET_ID(f) == FILE_ID && GET_OPEN(f))
+			c[n++] = (struct chan){ a, FILE_ID, GET_FCB(f) };
+		else if ((uint32_t)DGET_ID(m + a) == DRV_ID)
+			c[n++] = (struct chan){ a, DRV_ID, DGET_PRIV(m + a) };
+	}
+	return n;
+}
+
+static uint32_t this_sqlux(void)
+{
+	static uint32_t t;
+	if (!t)
+		t = ((uint32_t)SDL_GetPerformanceCounter() ^ (uint32_t)getpid() << 16) | 1;
+	return t;
+}
+
+/* are the state's channels open now? NULL, or why not */
+static const char *channels_fit(uint8_t *m, uint32_t whose)
+{
+	static struct chan was[CHANNELS], now[CHANNELS];
+	int files = 0, nw = channels(m, was), nn = channels((uint8_t *)memBase, now);
+	for (int i = 0; i < nw; i++) {
+		int j = 0;
+		while (j < nn && memcmp(&was[i], &now[j], sizeof was[i]))
+			j++;
+		files += was[i].id == FILE_ID;
+		if (j == nn || whose != this_sqlux())
+			return was[i].id == FILE_ID ? "a file was open when this state was saved, and it is closed now" :
+				"a device of sQLux (SER, PAR ...) was open when this state was saved, and it is closed now";
+	}
+	for (int j = 0; j < nn; j++) {
+		int i = 0;
+		while (i < nw && memcmp(&was[i], &now[j], sizeof was[i]))
+			i++;
+		if (i < nw)
+			continue;
+		if (now[j].id != FILE_ID)
+			return "a device of sQLux (SER, PAR ...) has been opened since: end the program that uses it";
+		if (files)
+			return "another file has been opened since: end the program that uses it";
+	}
+	return NULL;
+}
+
+static const char state_mark[] = "RETROWORKBENCH-SQLUX-STATE 1\n";
+
+static int state_save(const char *path)
+{
+	int32_t ipc[6], sync;
+	int64_t elapsed;
+	FILE *f = fopen(path, "wb");
+	if (!f)
+		return -1;
+	ql_ipc_state(ipc, 0);
+	ql_frame_state(&elapsed, &sync, 0);
+	fprintf(f, "%s", state_mark);
+	for (int i = 0; i < 16; i++)
+		fprintf(f, "%s %x\n", regname[i], (uint32_t)reg[i]);
+	fprintf(f, "usp %x\nssp %x\nsr %x\npc %x\n", (uint32_t)usp, (uint32_t)ssp, (uint16_t)GetSR(), cur_pc());
+	fprintf(f, "stop %x\ndotrace %x\nint %x\n", stopped, doTrace, theInt & 0xff);
+	for (int i = 0; i < 6; i++)
+		fprintf(f, "ipc%d %x\n", i, (uint32_t)ipc[i]);
+	fprintf(f, "elapsed %x\nsync %x\n", (uint32_t)elapsed, sync);
+	fprintf(f, "mode %x\nblank %x\nscrlo %x\nscrhi %x\n", display_mode, is_display_blank, (uint32_t)qlscreen.qm_lo, (uint32_t)qlscreen.qm_hi);
+	for (int i = 0; i < MAXDEV; i++)
+		fprintf(f, "file%d %x\n", i, qdevs[i].ref);
+	for (int i = 0; Drivers[i].open && i < 16; i++)
+		fprintf(f, "driver%d %x\n", i, (uint32_t)Drivers[i].ref);
+	fprintf(f, "sqlux %x\n", this_sqlux());
+	fprintf(f, "ramtop %x\n\n", (uint32_t)RTOP);
+	int bad = fwrite(memBase, 1, RTOP, f) != (size_t)RTOP;
+	return fclose(f) || bad ? -1 : 0;
+}
+
+#define HEADS 80
+static struct { char name[12]; uint32_t v; } head[HEADS];
+static uint32_t head_of(const char *name, int *missing)
+{
+	for (int i = 0; i < HEADS; i++)
+		if (!strcmp(head[i].name, name))
+			return head[i].v;
+	*missing = 1;
+	return 0;
+}
+
+/* NULL, or why not; until all of it has been looked at nothing changes */
+static const char *state_load(const char *path)
+{
+	static char why[80];
+	char line[80];
+	int n = 0, missing = 0;
+	FILE *f = fopen(path, "rb");
+	if (!f)
+		return "no such file";
+	memset(head, 0, sizeof head);
+	if (!fgets(line, sizeof line, f) || strcmp(line, state_mark)) {
+		fclose(f);
+		return "no state file of this sQLux";
+	}
+	while (fgets(line, sizeof line, f) && line[0] != '\n')
+		if (n < HEADS && sscanf(line, "%11s %x", head[n].name, &head[n].v) == 2)
+			n++;
+	uint32_t v[16];
+	for (int i = 0; i < 16; i++)
+		v[i] = head_of(regname[i], &missing);
+	uint32_t susp = head_of("usp", &missing), sssp = head_of("ssp", &missing), sr = head_of("sr", &missing);
+	uint32_t spc = head_of("pc", &missing), top = head_of("ramtop", &missing), stop = head_of("stop", &missing);
+	uint32_t dotrace = head_of("dotrace", &missing), ints = head_of("int", &missing);
+	uint32_t mode = head_of("mode", &missing), blank = head_of("blank", &missing), lo = head_of("scrlo", &missing), hi = head_of("scrhi", &missing);
+	int64_t elapsed = head_of("elapsed", &missing);
+	int32_t sync = (int32_t)head_of("sync", &missing), ipc[6];
+	for (int i = 0; i < 6; i++) {
+		snprintf(line, sizeof line, "ipc%d", i);
+		ipc[i] = (int32_t)head_of(line, &missing);
+	}
+	const char *no = missing ? "no whole state file" : NULL;
+	if (!no && top != (uint32_t)RTOP) {
+		snprintf(why, sizeof why, "that QL had %u KB up to RAMTOP, this one has %u KB", top >> 10, (uint32_t)RTOP >> 10);
+		no = why;
+	}
+	uint8_t *m = no ? NULL : malloc(top);
+	if (!no && (!m || fread(m, 1, top, f) != top))
+		no = "no whole state file";
+	else if (!no && memcmp(m, memBase, QL_INTERNAL_IO_BASE))
+		no = "that QL had another ROM";
+	fclose(f);
+	if (!no)
+		no = channels_fit(m, head_of("sqlux", &missing));
+	uint32_t refs[MAXDEV], drefs[16];
+	for (int i = 0; i < MAXDEV; i++) {
+		snprintf(line, sizeof line, "file%d", i);
+		refs[i] = head_of(line, &missing);
+	}
+	for (int i = 0; Drivers[i].open && i < 16; i++) {
+		snprintf(line, sizeof line, "driver%d", i);
+		drefs[i] = head_of(line, &missing);
+	}
+	if (!no && missing)
+		no = "no whole state file";
+	if (no) {
+		free(m);
+		return no;
+	}
+	struct chan was[CHANNELS];
+	int files = 0;
+	for (int i = channels(m, was); i-- > 0;)
+		files += was[i].id == FILE_ID;
+	for (int fs = 0; !files && fs < MAXDEV; fs++)
+		for (short d = 0; qdevs[fs].qname && d < 8; d++)
+			CloseAllMdvFiles(d, fs);
+	for (int i = 0; i < MAXDEV; i++)
+		qdevs[i].ref = (int)refs[i];
+	for (int i = 0; Drivers[i].open && i < 16; i++)
+		Drivers[i].ref = (w32)drefs[i];
+	memcpy(memBase, m, top);
+	free(m);
+	KillSound();
+	ql_hw_reset();
+	/* the flags without PutSR, which would let an interrupt in at once */
+	for (int i = 0; i < 16; i++)
+		reg[i] = v[i];
+	usp = susp;
+	ssp = sssp;
+	iMask = sr >> 8 & 7;
+	trace = (sr & 0x8000) != 0;
+	supervisor = (sr & 0x2000) != 0;
+	xflag = (sr & 16) != 0;
+	negative = (sr & 8) != 0;
+	zero = (sr & 4) != 0;
+	overflow = (sr & 2) != 0;
+	carry = (sr & 1) != 0;
+	exception = 0;
+	badCodeAddress = false;
+	SetPC(spc);
+	stopped = stop;
+	doTrace = dotrace;
+	theInt = ints;
+	ql_ipc_state(ipc, 1);
+	ql_update_ipl();
+	display_mode = mode;
+	is_display_blank = blank;
+	qlscreen.qm_lo = lo;
+	qlscreen.qm_hi = hi;
+	ql_frame_state(&elapsed, &sync, 1);
+	extraFlag = false;
+	nInst = nInst2 = 0;
+	for (int i = 0; i < nwt; i++)
+		wt[i].val = value_at(wt[i].addr, wt[i].size);
+	skip_pc = UINT32_MAX;
+	last_pc = spc;
+	snprintf(reason, sizeof reason, "restored");
+	return NULL;
 }
 
 static void resume(void)
@@ -300,6 +531,15 @@ static int run_command(char *c)
 			say("bp %06x\n", bp[i]);
 		for (int i = 0; i < nwt; i++)
 			say("watch %06x %d\n", wt[i].addr, wt[i].size);
+	} else if (!strcmp(c, "save") || !strcmp(c, "load")) {
+		const char *no;
+		if (!halted)
+			return say("err running - pause first\n"), 0;
+		no = c[0] == 's' ? (state_save(arg) ? "the file cannot be written" : NULL) : state_load(arg);
+		if (no)
+			return say("err %s\n", no), 0;
+		say("ok\n");
+		state();
 	} else if (!strcmp(c, "reset")) {
 		emulatorRequestReset();
 		if (halted)
@@ -341,7 +581,7 @@ int qlmcp_check(void)
 	for (int i = 0; i < nwt; i++) {
 		uint32_t v = value_at(wt[i].addr, wt[i].size);
 		if (v != wt[i].val) {
-			stop_here("watch %06x: %0*x -> %0*x (by the instruction at %06x)", wt[i].addr,
+			stop_here("watch %06x: %0*x -> %0*x (by the instruction at $%06X)", wt[i].addr,
 				  wt[i].size * 2, wt[i].val, wt[i].size * 2, v, last_pc);
 			wt[i].val = v;
 			goto stopped;

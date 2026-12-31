@@ -87,6 +87,10 @@ Toolchain only - real programs live in their own project folders and point `DEV`
 
 - `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
 - Template with network: qcc cuts long paths off, so the Makefile copies `lib/fujinet/network.c` to build/net_fujinet.c (not build/network.c: make would build build/network from it). network_open waits while the unit is in use: fndrv's job finishes a close a moment later.
+- `freeze`/`restore` (2026-12-31): qlmcp.c `save`/`load`, sQLux has no state of its own: memory 0-RAMTOP, registers, IPC link (`ql_ipc_state`, general.c), position in the frame
+  (`ql_frame_state`, unixstuff.c), screen mode, the drivers' addresses. `QLSDLRestored` (SDL2screen.c) draws the picture at once, else a shot after it shows the old one.
+  sQLux keeps host pointers of open files and SER/PAR in the channel blocks: `channels_fit` refuses a state whose channels are closed now. Same steps afterwards, checked over
+  300000 instructions. The 8049 emulation (`IPC_ROM`) and microdrive images are not in it. Test: `RWB_INSPECT=investigate_ql`, `freeze_ql`.
 
 ## Reference library (local, never in git)
 

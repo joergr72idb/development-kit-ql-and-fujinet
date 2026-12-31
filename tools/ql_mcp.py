@@ -10,6 +10,7 @@ Addresses: $28000, 0x28000, 163840, a register (a6), a symbol (_MAIN, from the p
 each with +/- offsets: "a6+$68", "_MAIN+4".
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -196,6 +197,11 @@ class Session:
         v = m and ql_chips.VARS.get(int(m[1], 16) - self.sysvars())
         if v:
             r["watch"] = f"{v[0]} (${int(m[1], 16):06X}) has changed"
+        elif m:
+            r["watch"] = f"${int(m[1], 16):06X} has changed"
+        by = m and re.search(r"by the instruction at \$([0-9A-F]+)", st["reason"])
+        if by:
+            r["watch"] += f", by the instruction at ${by[1]}"
         if st["cpu"] != "runs":
             r["cpu"] = st["cpu"]
         if st["state"] == "stopped":
@@ -364,6 +370,61 @@ class Session:
         if any(0x18000 <= a + i < 0x1C000 for i in range(len(data))):
             out.append("(the I/O area $18000-$1BFFF reads as 00 here: reading it has side effects)")
         return "\n".join(out)
+
+    # ---- the whole QL in a file: sQLux's state (tools/qlmcp.c) and a checksum
+    WHOLE = b"\nRETROWORKBENCH-QL-STATE "
+
+    def state_q(self, line):
+        """A freeze or restore needs the QL stopped; it goes on afterwards if it was running."""
+        ran = not self.stopped()
+        if ran:
+            self.q("pause")
+        try:
+            self.q(line)
+        except Error as e:
+            if "unknown command" in str(e):
+                raise Error("this sQLux is older than freeze and restore: tools/setup-linux.sh sqlux (macOS: "
+                            "tools/setup-macos.sh sqlux) builds it again")
+            raise
+        finally:
+            if ran:
+                self.q("cont")
+
+    def state_file(self, path):
+        path = os.path.abspath(path or os.path.join(DIR, "freeze.qlstate"))
+        if "\n" in path:
+            raise Error("path: one line")
+        return path
+
+    def t_freeze(self, path=None):
+        path, tmp = self.state_file(path), os.path.join(DIR, "save.raw")
+        self.state_q(f"save {tmp}")
+        with open(tmp, "rb") as f:
+            d = f.read()
+        os.unlink(tmp)
+        with open(path + ".tmp", "wb") as f:
+            f.write(d + self.WHOLE + hashlib.sha256(d).hexdigest().encode() + b"\n")
+        os.replace(path + ".tmp", path)
+        return json.dumps(dict(json.loads(self.report()), saved=path, bytes=os.path.getsize(path)))
+
+    def t_restore(self, path=None):
+        path = self.state_file(path)
+        try:
+            with open(path, "rb") as f:
+                d = f.read()
+        except OSError:
+            raise Error(f"{path} is no file: freeze first")
+        d, mark, sum_ = d.rpartition(self.WHOLE)
+        if not mark or hashlib.sha256(d).hexdigest().encode() + b"\n" != sum_:
+            raise Error(f"{path} is no whole state file of this kit's QL")
+        tmp = os.path.join(DIR, "load.raw")
+        with open(tmp, "wb") as f:
+            f.write(d)
+        try:
+            self.state_q(f"load {tmp}")
+        finally:
+            os.unlink(tmp)
+        return json.dumps(dict(json.loads(self.report()), restored=path))
 
     def t_write_memory(self, addr, data):
         a = self.addr(addr)
@@ -572,6 +633,12 @@ TOOLS = [
      {"addr": ADDR, "length": {"type": "integer", "description": "bytes (64)"}}, ["addr"]),
     ("write_memory", "Write bytes into RAM (or ROM).",
      {"addr": ADDR, "data": {"type": "string", "description": "hex, e.g. '4e71 4e71'"}}, ["addr", "data"]),
+    ("freeze", "Save the whole QL in a file: memory, registers, screen mode, interrupts. It stays running or stopped as it is. "
+               "Not in it: the files on WIN1_ and what is at the other end of the serial line.",
+     {"path": {"type": "string", "description": "full path (default: the kit's build/mcp/freeze.qlstate)"}}),
+    ("restore", "Bring back what freeze saved, also in a sQLux started later. Breakpoints stay as they are now. Refused when a file or "
+                "SER was open then and is closed now.",
+     {"path": {"type": "string", "description": "the file freeze wrote"}}),
     ("disassemble", "Disassemble 68000 code (default: at the PC), with symbol names.",
      {"addr": ADDR, "count": {"type": "integer"}}),
     ("breakpoint", "Breakpoints and watches: add/del with addr (stop before the instruction there) or with watch "

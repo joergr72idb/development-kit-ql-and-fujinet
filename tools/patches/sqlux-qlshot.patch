@@ -11,6 +11,32 @@ index 9397edd..ea3e584 100644
    src/GPUshaders.c
    Xscreen.c
    dummies.c
+diff --git a/general.c b/general.c
+index 7d18fd5..b91e42d 100644
+--- a/general.c
++++ b/general.c
+@@ -415,6 +415,21 @@ static void ipc_hle_reset(void)
+ 	ipc_read = 0;
+ }
+ 
++/* make mcp's debugger (src/qlmcp.c), freeze and restore: where the IPC link stands */
++void ql_ipc_state(int32_t *s, int set)
++{
++	int *v[5] = { &ipc_wait, &ipc_rcvd, &ipc_previous, &ipc_return, &ipc_count };
++	for (int i = 0; i < 5; i++)
++		if (set)
++			*v[i] = s[i];
++		else
++			s[i] = *v[i];
++	if (set)
++		ipc_read = (uint32_t)s[5];
++	else
++		s[5] = (int32_t)ipc_read;
++}
++
+ void ipc_exec(int command)
+ {
+ 	DEBUG_PRINT("IPC previous %x cmd: %x\n", ipc_previous, command);
 diff --git a/iexl_general.c b/iexl_general.c
 index a26b349..d930696 100644
 --- a/iexl_general.c
@@ -36,7 +62,7 @@ index a26b349..d930696 100644
  
  #ifdef TRACE
 diff --git a/src/SDL2screen.c b/src/SDL2screen.c
-index 3dca2c2..e8de739 100644
+index 3dca2c2..9175612 100644
 --- a/src/SDL2screen.c
 +++ b/src/SDL2screen.c
 @@ -207,8 +207,12 @@ static void snap_present(void)
@@ -52,7 +78,32 @@ index 3dca2c2..e8de739 100644
  	if (!snap_ensure_buffers()) {
  		ql_snapshot_at = UINT64_MAX;
  		return;
-@@ -2048,6 +2052,7 @@ void QLSDLProcessEvents(void)
+@@ -230,6 +234,24 @@ void QLSDLFrameStart(uint64_t now, uint64_t frame_len)
+ 	ql_snapshot_at = snap_time_for_line(0);
+ }
+ 
++/* make mcp's debugger (src/qlmcp.c), restore: the picture that is in the memory now, also while the CPU stands still; then the frame
++ * that began at now goes on */
++void QLSDLRestored(uint64_t now, uint64_t frame_len)
++{
++	if (!snap_ensure_buffers()) {
++		ql_snapshot_at = UINT64_MAX;
++		return;
++	}
++	snap_base = now;
++	snap_frame_len = frame_len;
++	for (snap_line = 0; snap_line < qlscreen.yres; snap_line++)
++		snap_copy_line(snap_line);
++	snap_present();
++	snap_line = 0;
++	snap_active = true;
++	ql_snapshot_at = snap_time_for_line(0);
++}
++
+ // Called from ExecuteLoop when ql_cycles >= ql_snapshot_at.
+ // Copies every line whose time has come.
+ void QLSDLSnapshotLine(void)
+@@ -2048,6 +2070,7 @@ void QLSDLProcessEvents(void)
  	}
  #else
  	while (1) {
@@ -61,10 +112,34 @@ index 3dca2c2..e8de739 100644
  		// spinning (polling SDL_PollEvent kept a whole core busy). Key
  		// events and the refresh request (SDL_USEREVENT) wake it up at
 diff --git a/unixstuff.c b/unixstuff.c
-index 0f5ae77..a2de4ba 100644
+index 0f5ae77..90b7272 100644
 --- a/unixstuff.c
 +++ b/unixstuff.c
-@@ -607,11 +607,14 @@ void QLRunTick(void)
+@@ -463,6 +463,23 @@ static uint64_t frame_start;
+ static bool synced;             // the host tick of this frame has been waited
+ static enum { TICK_NONE, TICK_SYNC, TICK_UNLIMITED } tick_wanted = TICK_NONE;
+ 
++void QLSDLRestored(uint64_t now, uint64_t frame_len);   /* src/SDL2screen.c */
++
++/* make mcp's debugger (src/qlmcp.c), freeze and restore: how far the frame is, in cycles */
++void ql_frame_state(int64_t *elapsed, int32_t *sync, int set)
++{
++    if (!set) {
++        *elapsed = (int64_t)(ql_cycles - frame_start);
++        *sync = synced;
++        return;
++    }
++    frame_start = ql_cycles - (uint64_t)*elapsed;
++    ql_frame_origin = frame_start;
++    synced = *sync != 0;
++    zx8301_frame(frame_start, speed);
++    QLSDLRestored(frame_start, speed ? zx8301_frame_budget(speed) : 0);
++}
++
+ void QLRunInit(void)
+ {
+     speed = (int)(atof(emulatorOptionString("speed")) * 20.0);
+@@ -607,11 +624,14 @@ void QLRunTick(void)
      tick_wanted = TICK_NONE;
  }
  
