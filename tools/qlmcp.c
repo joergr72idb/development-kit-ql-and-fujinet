@@ -36,6 +36,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdbool.h>      /* before C23 (Apple's clang, GCC 14) bool is no keyword */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
