@@ -133,6 +133,8 @@ check:
 	tested() { v=$$($$2 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1); [ -n "$$v" ] || return 0; \
 	  if [ "$$v" = "$$3" ]; then printf 'ok        %s %s (the tested version)\n' "$$1" "$$v"; \
 	  else printf 'note      %s %s here, the kit was tested with %s: builds and shots may differ\n' "$$1" "$$v" "$$3"; fi; }; \
+	for u in $(DEV)/opt/.*-unfinished; do [ -e "$$u" ] || continue; n=$${u##*/.}; \
+	  printf 'MISSING   %s is only half built - run %s again\n' "$${n%-unfinished}" '$(SETUP)'; ok=0; done; \
 	may '$(QLTOOLS)' 'qltools (make disk)' 'not there: $(SETUP) qltools'; \
 	need '$(QCC)' 'xtc68 qcc' '$(SETUP) xtc68'; \
 	need '$(DEV)/opt/xtc68/share/qdos/lib' 'C68 runtime' '$(SETUP) c68'; \

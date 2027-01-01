@@ -64,6 +64,9 @@ starting point, and `KEYS` keep their own syntax and units.
 Linux needs these packages first (`setup-linux.sh` lists the missing ones and stops):
 `sudo apt install build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip`
 
+A setup that was stopped or failed halfway: run it again. A part that was not finished (`opt/.NAME-unfinished` is there)
+begins once more from the beginning, the finished parts stay, and `make check` names a half-built one.
+
 xtc68 builds with meson; the setup script installs its own copy into `src/meson-venv` (pip), so no
 system package is needed for it.
 

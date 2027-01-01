@@ -28,6 +28,25 @@ mkdir -p "$SRC" "$OPT" "$LOG"
 
 step() { echo "==> $1 (log: build/logs/$2.log)"; }
 
+# part <name> <function> <folders>: builds one part. opt/.<name>-unfinished is there until it is done: when a run was
+# stopped or failed halfway, the next one removes the part's folders and begins again (half a download or a half
+# installed compiler would stop every later run, or pass for a finished one)
+part() {
+    name=$1; build=$2; shift 2
+    if [ -e "$OPT/.$name-unfinished" ]; then
+        echo "==> $name was not finished last time: once more from the beginning"
+        rm -rf "$@"
+    fi
+    : > "$OPT/.$name-unfinished"
+    $build
+    rm -f "$OPT/.$name-unfinished"
+}
+part_xtc68()   { part xtc68 build_xtc68 "$SRC/xtc68"; }
+part_c68()     { part c68 get_c68 "$SRC/c68-runtime"; }
+part_qltools() { part qltools build_qltools "$SRC/qltools"; }
+part_sqlux()   { part sqlux build_sqlux "$SRC/sQLux" "$K/build/sqlux"; }
+ready() { [ -f "$2" ] && [ ! -e "$OPT/.$1-unfinished" ]; }   # ready <name> <file>
+
 clone() {  # clone <url> <dir> <ref>
     [ -d "$SRC/$2" ] || git clone -q "$1" "$SRC/$2"
     git -C "$SRC/$2" fetch -q --tags --force   # upstream moves tags (sQLux: latest)
@@ -85,14 +104,14 @@ build_sqlux() {
 
 if [ $# -eq 0 ]; then
     prereqs
-    [ -x "$OPT/xtc68/bin/qcc" ]                 || build_xtc68
-    [ -f "$OPT/xtc68/share/qdos/lib/libc.a" ]   || get_c68
-    [ -x "$OPT/qltools/qltools" ]               || build_qltools
-    [ -x "$OPT/sqlux/sqlux" ]                   || build_sqlux
+    ready xtc68   "$OPT/xtc68/bin/qcc"                 || part_xtc68
+    ready c68     "$OPT/xtc68/share/qdos/lib/libc.a"   || part_c68
+    ready qltools "$OPT/qltools/qltools"               || part_qltools
+    ready sqlux   "$OPT/sqlux/sqlux"                   || part_sqlux
 else
     for part in "$@"; do
         case "$part" in
-            xtc68) build_xtc68 ;; c68) get_c68 ;; sqlux) build_sqlux ;; qltools) build_qltools ;;
+            xtc68) part_xtc68 ;; c68) part_c68 ;; sqlux) part_sqlux ;; qltools) part_qltools ;;
             *) echo "unknown part: $part"; exit 1 ;;
         esac
     done
