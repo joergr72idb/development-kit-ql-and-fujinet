@@ -82,7 +82,7 @@ leaves no program file. After pulling this change run `tools/setup-linux.sh xtc6
 
 A second patch, `tools/patches/xtc68-char-division.patch` (2026-12-28), fixes C68 itself: `/` and `%` by an
 `unsigned char` or `signed char` in memory (a parameter, global, struct member or `*pointer`) read a
-whole word there and could overwrite the byte beside it. The result was wrong, and at an odd address a real
+whole word there, and an `unsigned char` divisor was set to 0 by it. The result was wrong, and at an odd address a real
 QL's 68008 raises an address error, which sQLux does not. With the patch the divisor goes through a
 register. Existing kits: run `tools/setup-linux.sh xtc68` (or `tools/setup-macos.sh xtc68`) and rebuild your programs.
 With an unpatched C68, make the divisor an `unsigned int`.
