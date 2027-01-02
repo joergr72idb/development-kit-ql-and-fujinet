@@ -124,6 +124,7 @@ mcp:
 # (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
 versions:
 	@tools/versions.sh 'GNU as (68000)=$(M68K_AS) --version'
+	@d=opt/fujinet-ql; [ ! -e $$d/.git ] || echo "fujinet-ql: $$(git -C $$d describe --tags --always)"
 
 check:
 	@ok=1; \
@@ -143,6 +144,7 @@ check:
 	tested 'GNU as (68000)' '$(M68K_AS) --version' '2.46'; \
 	need '$(SQLUX)' 'sQLux' '$(SETUP) sqlux'; \
 	need '$(QLROM)' 'Minerva 1.98 ROM (also the font for build/shot.txt)' '$(SETUP) sqlux'; \
+	may '$(DEV)/opt/fujinet-ql/build/fujinet-pc/fujinet' 'fujinet-ql (the network, rp_net.h)' 'not there: $(SETUP)'; \
 	cmd 'python3' '$(if $(DARWIN),xcode-select --install,sudo apt install python3)'; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 

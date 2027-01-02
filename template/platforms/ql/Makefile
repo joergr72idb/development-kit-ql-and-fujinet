@@ -27,9 +27,9 @@ include ../../core/rp_net.mk
 ifneq ($(NETWORK),)
 # (a copy: qcc cuts long paths off)
 NET     := build/net_fujinet.c
-FNQL    ?= $(firstword $(wildcard $(TOP)/devkits/fujinet-ql $(abspath $(TOP)/../fujinet-ql)))
+FNQL    ?= $(firstword $(wildcard $(TOP)/devkits/fujinet-ql $(abspath $(TOP)/../fujinet-ql) $(DEV)/opt/fujinet-ql))
 ifeq ($(FNQL),)
-$(error rp_net.h needs fujinet-ql in $(TOP)/devkits/ or next to $(TOP): git clone https://github.com/joergr72idb/fujinet-ql)
+$(error rp_net.h needs fujinet-ql: run tools/setup-linux.sh (macOS: tools/setup-macos.sh) in $(DEV))
 endif
 NETINC  := -I$(DEV)/lib/fujinet -DRP_NET
 endif
@@ -54,15 +54,15 @@ ifneq ($(NETWORK),)
 # with the network: fujinet-ql's driver, FujiNet-PC on the QL's second serial port
 FRAMES  ?= $(shell echo $$(( ($(SHOT_MS) * 50 + 500) / 1000 )))
 netdisk: $(PROG)
-	$(MAKE) -s -C $(FNQL) ql
+	$(MAKE) -s -C $(FNQL) DEV=$(DEV) ql
 	cp $(FNQL)/build/ql/fndrv_bin $(FNQL)/build/ql/fnsrv $(FNQL)/build/ql/fnsrvp build/ql/
 .PHONY: netdisk
 
 run: netdisk
-	SOUND=4 RUN=1 TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql $(FNQL)/tools/test.sh
+	DEV=$(DEV) SOUND=4 RUN=1 TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql $(FNQL)/tools/test.sh
 
 shot: netdisk
-	TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql FRAMES=$(FRAMES) QUEST_KEYS='$(KEYS)' $(FNQL)/tools/test.sh
+	DEV=$(DEV) TEST=quest PROG=$(NAME) QLDIR=$(CURDIR)/build/ql FRAMES=$(FRAMES) QUEST_KEYS='$(KEYS)' $(FNQL)/tools/test.sh
 	cp $(FNQL)/build/shot.png $(DEV)/build/shot.txt build/
 else
 run: $(PROG)

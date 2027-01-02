@@ -30,7 +30,7 @@
   "setup": {
     "linux": "tools/setup-linux.sh",
     "macos": "tools/setup-macos.sh",
-    "parts": ["xtc68", "c68", "sqlux"]
+    "parts": ["xtc68", "c68", "sqlux", "qltools", "fujinet"]
   },
   "program": {
     "formats": ["qdos executable (no extension)", "rom (16K, ROM= for the ROM port)"],

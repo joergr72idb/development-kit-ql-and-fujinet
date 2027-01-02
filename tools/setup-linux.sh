@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the toolchain into opt/ (sources in src/). Linux (Debian/Ubuntu with apt, Ubuntu 26.04 x86_64 tested).
 #   tools/setup-linux.sh               build everything that is missing
-#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 sqlux qltools
+#   tools/setup-linux.sh sqlux ...     (re)build only the named parts: xtc68 c68 sqlux qltools fujinet
 set -e
 # not as root (or with sudo): everything made here would belong to root, and every later run as
 # your own user fails with "Permission denied". RETRO_ALLOW_ROOT=1: a container with only root.
@@ -21,6 +21,7 @@ XTC68_REV=2066992                 # codeberg.org/stronnag/xtc68 (C68 cross compi
 C68_URL=https://sinclairql.net/djw/c/424frun1.zip   # C68 4.24f runtime disk 1: headers + libraries
 QLTOOLS_REV=59fa556               # qltools (QL floppy images for make disk): "copyrighted, but freely distributable"
 SQLUX_REV=be8ec9a                 # github.com/SinclairQL/sQLux master (2.0.0-rc4) - tools/patches must apply
+FNQL_REV=${FNQL_REV:-5aa3fe5}      # fujinet-ql (GPL-3): the network of programs with rp_net.h, with its own FujiNet-PC
 
 mkdir -p "$SRC" "$OPT" "$LOG"
 
@@ -61,6 +62,7 @@ part() {
 part_xtc68()   { part xtc68 build_xtc68 "$SRC/xtc68" "$SRC/meson-venv"; }
 part_c68()     { part c68 get_c68 "$SRC/c68-runtime"; }
 part_qltools() { part qltools build_qltools "$SRC/qltools"; }
+part_fujinet() { part fujinet get_fujinet "$OPT/fujinet-ql"; }
 part_sqlux()   { part sqlux build_sqlux "$SRC/sQLux" "$K/build/sqlux"; }
 ready() { [ -f "$2" ] && [ ! -e "$OPT/.$1-unfinished" ]; }   # ready <name> <file>
 
@@ -73,7 +75,7 @@ clone() {  # clone <url> <dir> <ref>
 prereqs() {
     # binutils-m68k-linux-gnu: GNU as + objcopy for the 68000 (ROM images; tested: 2.46)
     apt_need build-essential git cmake ninja-build pkg-config python3-venv libsdl2-dev curl unzip \
-        binutils-m68k-linux-gnu
+        binutils-m68k-linux-gnu libmbedtls-dev libssl-dev libexpat1-dev
 }
 
 # xtc68 builds with meson: a private one in src/meson-venv (no system package needed)
@@ -135,16 +137,33 @@ build_sqlux() {
     ls "$OPT/sqlux/sqlux"
 }
 
+# the network for programs: fujinet-ql's driver for the QL, and FujiNet-PC on its serial port. The sources of FujiNet-PC
+# (400 MB) go when it is built; the Amiga kit's FujiNet-PC next to this kit is the same and saves the build
+get_fujinet() {
+    step "fujinet-ql and FujiNet-PC (about 15 minutes)" fujinet
+    ( [ -d "$OPT/fujinet-ql/.git" ] || git clone -q https://github.com/joergr72idb/fujinet-ql.git "$OPT/fujinet-ql"
+      git -C "$OPT/fujinet-ql" fetch -q && git -C "$OPT/fujinet-ql" checkout -q "$FNQL_REV" \
+        && FUJINET_PC_FROM="$K/.." "$OPT/fujinet-ql/tools/fujinet-pc.sh" build ) >"$LOG/fujinet.log" 2>&1
+    rm -rf "$OPT/fujinet-ql/build/src"
+    ls "$OPT/fujinet-ql/build/fujinet-pc/fujinet"
+    echo "GPL-3: a program with the network is GPL-3 too when you pass it on"
+}
+fujinet_ready() {
+    ready fujinet "$OPT/fujinet-ql/build/fujinet-pc/fujinet" || return 1
+    case "$(git -C "$OPT/fujinet-ql" rev-parse HEAD)" in "$FNQL_REV"*) ;; *) return 1 ;; esac
+}
+
 if [ $# -eq 0 ]; then
     prereqs
     ready xtc68   "$OPT/xtc68/bin/qcc"                 || part_xtc68
     ready c68     "$OPT/xtc68/share/qdos/lib/libc.a"   || part_c68
     ready qltools "$OPT/qltools/qltools"               || part_qltools
     ready sqlux   "$OPT/sqlux/sqlux"                   || part_sqlux
+    fujinet_ready                                      || part_fujinet
 else
     for part in "$@"; do
         case "$part" in
-            xtc68) part_xtc68 ;; c68) part_c68 ;; vasm) echo "vasm is no longer part of the kit (since v1.1): GNU as from apt (binutils-m68k-linux-gnu)" ;; sqlux) part_sqlux ;; qltools) part_qltools ;;
+            xtc68) part_xtc68 ;; c68) part_c68 ;; vasm) echo "vasm is no longer part of the kit (since v1.1): GNU as from apt (binutils-m68k-linux-gnu)" ;; sqlux) part_sqlux ;; fujinet) part_fujinet ;; qltools) part_qltools ;;
             *) echo "unknown part: $part"; exit 1 ;;
         esac
     done
